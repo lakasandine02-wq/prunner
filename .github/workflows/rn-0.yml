@@ -79,8 +79,10 @@ jobs:
           sudo mkdir -p /usr/local/lib/android/sdk/licenses && sudo chown -R "$(id -u)" /usr/local/lib/android
           printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > /usr/local/lib/android/sdk/licenses/android-sdk-license
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > /usr/local/lib/android/sdk/licenses/android-sdk-preview-license
-          sudo apt-get install -y -q qemu-user-binfmt >/dev/null 2>&1 || true
-          sudo ln -sf "$(command -v qemu-aarch64 || echo /usr/bin/qemu-aarch64)" /usr/local/bin/qemu-aarch64-static || true
+          sudo apt-get install -y -q qemu-user qemu-user-binfmt >/dev/null 2>&1 || true
+          for q in aarch64 arm i386; do sudo ln -sf "$(command -v qemu-$q || echo /usr/bin/qemu-$q)" /usr/local/bin/qemu-$q-static || true; done
+          command -v cargo >/dev/null || curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable >/dev/null 2>&1 || true
+          grep -rl 'gradle-8' android/gradle/wrapper/gradle-wrapper.properties 2>/dev/null | xargs -r sed -i -E 's/gradle-[0-9.]+-(all|bin)/gradle-9.3.1-\1/' || true
           sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
           sudo ln -sf "$HOME/.cargo/bin/cargo" /usr/local/bin/cargo 2>/dev/null || true
           grep -rl 'android-actions/setup-android' .github/workflows/ 2>/dev/null | xargs -r sed -i -E 's|uses: android-actions/setup-android@[^ ]+|run: echo ok|' || true
