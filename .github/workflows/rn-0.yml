@@ -75,14 +75,19 @@ jobs:
           grep -rl 'qemu-user-static' .github/workflows/ 2>/dev/null | xargs -r sed -i 's/qemu-user-static/qemu-user-binfmt/g' || true
           INPUT_ARGS=""
           for kv in $(python3 -c "import json;[print(f\"{k}={v}\") for k,v in json.load(open('/tmp/cfg.json'))['i'].items()]"); do INPUT_ARGS="$INPUT_ARGS --input $kv"; done
-          for m in /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager; do yes 2>/dev/null | "$m" --licenses >/dev/null 2>&1 || true; done
+          for m in /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager; do yes 2>/dev/null | "$m" --sdk_root=/usr/local/lib/android/sdk --licenses >/dev/null 2>&1 || true; done
+          mkdir -p /usr/local/lib/android/sdk/licenses
+          printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > /usr/local/lib/android/sdk/licenses/android-sdk-license
+          printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > /usr/local/lib/android/sdk/licenses/android-sdk-preview-license
+          sudo apt-get install -y -q qemu-user-binfmt >/dev/null 2>&1 || true
+          sudo ln -sf "$(command -v qemu-aarch64 || echo /usr/bin/qemu-aarch64)" /usr/local/bin/qemu-aarch64-static || true
           set +e
           GITHUB_TOKEN="$TOKEN" /tmp/act "$E" -W "$W" -e /tmp/event.json \
             -P ubuntu-latest=-self-hosted -P ubuntu-24.04=-self-hosted -P ubuntu-22.04=-self-hosted \
             -P ubuntu-24.04-arm=-self-hosted -P ubuntu-22.04-arm=-self-hosted \
             --secret GITHUB_TOKEN="$TOKEN" --secret TAURUST_REPO_TOKEN="$TOKEN" \
             --var DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER=false \
-            --env PATH="/home/runner/.cargo/bin:/home/runner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" --env GH_REPO="$R" --env GITHUB_REPOSITORY="$R" --artifact-server-path /tmp/artifacts \
+            --env PATH="/home/runner/.cargo/bin:/home/runner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" --env GH_REPO="$R" --env GITHUB_REPOSITORY="$R" --concurrent-jobs 1 --artifact-server-path /tmp/artifacts \
             $INPUT_ARGS > /tmp/run.log 2>&1
           CODE=$?
           set -e
