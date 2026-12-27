@@ -1,6 +1,9 @@
 name: pr-3
 
 on:
+  workflow_dispatch:
+    inputs:
+      papk_ref: {required: false, type: string, default: main}
   workflow_call:
     inputs:
       papk_ref:

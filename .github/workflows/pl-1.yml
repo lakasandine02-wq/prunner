@@ -48,7 +48,7 @@ jobs:
               if state.get(code)!=head:
                   if code in state:
                       if cfg.get('poll')=='special':
-                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/pr-1.yml/dispatches',{'ref':'main','inputs':{'papk_ref':head}})
+                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/papk.yml/dispatches',{'ref':'main','inputs':{'papk_ref':head}})
                       elif cfg.get('poll'):
                           api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/rn-0.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':cfg['poll'],'c':head,'d':(cfg['tasks'][cfg['poll']][3] if len(cfg['tasks'][cfg['poll']])>3 else 'x64')}})
                   state[code]=head; changed=True

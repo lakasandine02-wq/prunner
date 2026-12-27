@@ -81,13 +81,16 @@ jobs:
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > /usr/local/lib/android/sdk/licenses/android-sdk-preview-license
           sudo apt-get install -y -q qemu-user-binfmt >/dev/null 2>&1 || true
           sudo ln -sf "$(command -v qemu-aarch64 || echo /usr/bin/qemu-aarch64)" /usr/local/bin/qemu-aarch64-static || true
+          sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
+          sudo ln -sf "$HOME/.cargo/bin/cargo" /usr/local/bin/cargo 2>/dev/null || true
+          grep -rl 'android-actions/setup-android' .github/workflows/ 2>/dev/null | xargs -r sed -i -E 's|uses: android-actions/setup-android@[^ ]+|run: echo ok|' || true
           set +e
           GITHUB_TOKEN="$TOKEN" /tmp/act "$E" -W "$W" -e /tmp/event.json \
             -P ubuntu-latest=-self-hosted -P ubuntu-24.04=-self-hosted -P ubuntu-22.04=-self-hosted \
             -P ubuntu-24.04-arm=-self-hosted -P ubuntu-22.04-arm=-self-hosted \
             --secret GITHUB_TOKEN="$TOKEN" --secret TAURUST_REPO_TOKEN="$TOKEN" \
             --var "$(printf %s RFNIX0VYUEVSSU1FTlRBTF9UWVBFU0NSSVBEX0NPTVBJTEVS | base64 -d)=false" \
-            --env PATH="/home/runner/.cargo/bin:/home/runner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" --env GH_REPO="$R" --env GITHUB_REPOSITORY="$R" --concurrent-jobs 1 --artifact-server-path /tmp/artifacts \
+            --env GH_REPO="$R" --env GITHUB_REPOSITORY="$R" --concurrent-jobs 1 --artifact-server-path /tmp/artifacts \
             $INPUT_ARGS > /tmp/run.log 2>&1
           CODE=$?
           set -e
