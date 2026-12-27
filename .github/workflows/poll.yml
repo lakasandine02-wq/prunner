@@ -1,0 +1,66 @@
+name: poll
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+    - cron: "17 3 * * *"
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: poll
+  cancel-in-progress: false
+jobs:
+  poll:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: step
+        env:
+          MAP: ${{ secrets.PRUNNER_MAP }}
+          TOKEN: ${{ secrets.PRUNNER_TOKEN }}
+          SCHED: ${{ github.event.schedule }}
+        run: |
+          set +x
+          python3 - <<'PY'
+          import json,os,urllib.request
+          m=json.loads(os.environ['MAP']); tok=os.environ['TOKEN']; sched=os.environ.get('SCHED','')
+          def api(method,path,data=None):
+              req=urllib.request.Request('https://api.github.com'+path,method=method,
+                  data=json.dumps(data).encode() if data is not None else None,
+                  headers={'Authorization':'Bearer '+tok,'Accept':'application/vnd.github+json','User-Agent':'ci'})
+              with urllib.request.urlopen(req) as r:
+                  return json.load(r) if r.status!=204 else {}
+          try: state=json.load(open('state.json'))
+          except Exception: state={}
+          changed=False
+          for code,cfg in m.items():
+              # scheduled tasks
+              for cron,task in cfg.get('sched',{}).items():
+                  if sched==cron:
+                      api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':task,'c':''}})
+              # push polling
+              try:
+                  head=api('GET',f"/repos/{cfg['r']}/branches/{cfg['b']}")['commit']['sha']
+              except Exception:
+                  continue
+              if state.get(code)!=head:
+                  if code in state:  # only dispatch on change, not first sight
+                      if cfg.get('poll')=='special':
+                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/build.yml/dispatches',{'ref':'main','inputs':{'polones_ref':head}})
+                      elif cfg.get('poll'):
+                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':cfg['poll'],'c':head}})
+                  state[code]=head; changed=True
+          if changed:
+              open('state.json','w').write(json.dumps(state,sort_keys=True))
+              print('state: updated')
+          else:
+              print('state: same')
+          PY
+          if [ -n "$(git status --porcelain state.json 2>/dev/null)" ]; then
+            git config user.email "ci@localhost"; git config user.name "ci"
+            git add state.json && git commit -qm "state" && git push -q
+          fi
+          echo "result: ok"

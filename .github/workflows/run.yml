@@ -1,0 +1,83 @@
+name: run
+on:
+  workflow_dispatch:
+    inputs:
+      a:
+        required: true
+        type: string
+      b:
+        required: true
+        type: string
+        default: t1
+      c:
+        required: false
+        type: string
+        default: ""
+permissions:
+  contents: read
+concurrency:
+  group: run-${{ inputs.a }}-${{ inputs.b }}
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: step
+        env:
+          MAP: ${{ secrets.PRUNNER_MAP }}
+          TOKEN: ${{ secrets.PRUNNER_TOKEN }}
+          A: ${{ inputs.a }}
+          B: ${{ inputs.b }}
+          C: ${{ inputs.c }}
+        run: |
+          set +x
+          python3 - <<'PY'
+          import json,os,sys
+          m=json.loads(os.environ['MAP']); a=os.environ['A']; b=os.environ['B']
+          if a not in m or b not in m[a]['tasks']: sys.exit(2)
+          cfg={'r':m[a]['r'],'b':m[a]['b'],'w':m[a]['tasks'][b][0],'e':m[a]['tasks'][b][1],'i':m[a]['tasks'][b][2]}
+          open('/tmp/cfg.json','w').write(json.dumps(cfg))
+          for v in [cfg['r'],cfg['r'].split('/')[-1],cfg['w']]:
+              print(f"::add-mask::{v}")
+          PY
+          R=$(python3 -c "import json;print(json.load(open('/tmp/cfg.json'))['r'])")
+          BR=$(python3 -c "import json;print(json.load(open('/tmp/cfg.json'))['b'])")
+          W=$(python3 -c "import json;print(json.load(open('/tmp/cfg.json'))['w'])")
+          E=$(python3 -c "import json;print(json.load(open('/tmp/cfg.json'))['e'])")
+          git clone --quiet "https://x-access-token:${TOKEN}@github.com/${R}.git" /tmp/work 2>/tmp/clone.log || { echo "result: fail"; exit 1; }
+          cd /tmp/work
+          git config user.email "ci@localhost"
+          git config user.name "ci"
+          if [ -n "$C" ]; then git checkout --quiet "$C" 2>/dev/null || git checkout --quiet -B "$BR" "$C"; else git checkout --quiet "$BR"; fi
+          SHA=$(git rev-parse HEAD)
+          python3 - <<PY
+          import json
+          cfg=json.load(open('/tmp/cfg.json'))
+          ev={'ref':'refs/heads/'+cfg['b'],'after':'$SHA','repository':{'full_name':cfg['r'],'default_branch':cfg['b'],'private':True},'inputs':cfg['i'],'schedule':'0 0 * * *','workflow_run':{'conclusion':'success','head_branch':cfg['b'],'head_sha':'$SHA'},'pusher':{'name':'ci'}}
+          open('/tmp/event.json','w').write(json.dumps(ev))
+          PY
+          curl -fsSL -o /tmp/act.tgz https://github.com/nektos/act/releases/download/v0.2.82/act_Linux_x86_64.tar.gz
+          tar -xzf /tmp/act.tgz -C /tmp act
+          INPUT_ARGS=""
+          for kv in $(python3 -c "import json;[print(f\"{k}={v}\") for k,v in json.load(open('/tmp/cfg.json'))['i'].items()]"); do INPUT_ARGS="$INPUT_ARGS --input $kv"; done
+          set +e
+          GITHUB_TOKEN="$TOKEN" /tmp/act "$E" -W "$W" -e /tmp/event.json \
+            -P ubuntu-latest=-self-hosted -P ubuntu-24.04=-self-hosted -P ubuntu-22.04=-self-hosted \
+            -P ubuntu-24.04-arm=-self-hosted -P ubuntu-22.04-arm=-self-hosted \
+            --secret GITHUB_TOKEN="$TOKEN" --secret TAURUST_REPO_TOKEN="$TOKEN" \
+            --var DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER=false \
+            --artifact-server-path /tmp/artifacts --bind \
+            $INPUT_ARGS > /tmp/run.log 2>&1
+          CODE=$?
+          set -e
+          PRIV=$(curl -fsSL -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['private'])")
+          if [ "$PRIV" = "True" ]; then
+            export GH_TOKEN="$TOKEN"
+            gh release view prunner-logs --repo "$R" >/dev/null 2>&1 || gh release create prunner-logs --repo "$R" --prerelease --title logs --notes logs >/dev/null 2>&1 || true
+            cp /tmp/run.log "/tmp/${A}-${B}-${GITHUB_RUN_ID}.log"
+            gh release upload prunner-logs "/tmp/${A}-${B}-${GITHUB_RUN_ID}.log" --repo "$R" --clobber >/dev/null 2>&1 || true
+            find /tmp/artifacts -type f 2>/dev/null | head -50 | while read -r f; do gh release upload prunner-logs "$f" --repo "$R" --clobber >/dev/null 2>&1 || true; done
+          fi
+          if [ "$CODE" = "0" ]; then echo "result: ok"; else echo "result: fail"; fi
+          exit $CODE
