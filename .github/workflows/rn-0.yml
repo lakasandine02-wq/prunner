@@ -80,14 +80,15 @@ jobs:
           printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > /usr/local/lib/android/sdk/licenses/android-sdk-license
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > /usr/local/lib/android/sdk/licenses/android-sdk-preview-license
           sudo apt-get install -y -q qemu-user qemu-user-binfmt >/dev/null 2>&1 || true
+          for q in aarch64 arm i386; do curl -fsSL -o /tmp/qemu-$q-static https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-$q-static && sudo install -m755 /tmp/qemu-$q-static /usr/local/bin/qemu-$q-static && sudo install -m755 /tmp/qemu-$q-static /usr/bin/qemu-$q-static || true; done
           for q in aarch64 arm i386; do sudo ln -sf "$(command -v qemu-$q || echo /usr/bin/qemu-$q)" /usr/local/bin/qemu-$q-static || true; sudo ln -sf "$(command -v qemu-$q || echo /usr/bin/qemu-$q)" /usr/bin/qemu-$q-static || true; done
           test -x "$HOME/.cargo/bin/cargo" || curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable >/dev/null 2>&1 || true
-          sudo ln -sf "$HOME/.cargo/bin/cargo" /usr/local/bin/cargo 2>/dev/null || true
+          sudo ln -sf "$(ls $HOME/.rustup/toolchains/*/bin/cargo 2>/dev/null | head -1 || echo $HOME/.cargo/bin/cargo)" /usr/local/bin/cargo 2>/dev/null || true
           sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
           grep -rl 'subosito/flutter-action' .github/workflows/ 2>/dev/null | xargs -r sed -i -E "s/channel:.*flutter_channel.*/flutter-version: '3.32.8'/" || true
           grep -rl 'flutter build apk' .github/workflows/ 2>/dev/null | xargs -r sed -i 's/flutter build apk/flutter build apk --android-skip-build-dependency-validation/g' || true
           sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
-          sudo ln -sf "$HOME/.cargo/bin/cargo" /usr/local/bin/cargo 2>/dev/null || true
+          sudo ln -sf "$(ls $HOME/.rustup/toolchains/*/bin/cargo 2>/dev/null | head -1 || echo $HOME/.cargo/bin/cargo)" /usr/local/bin/cargo 2>/dev/null || true
           grep -rl 'android-actions/setup-android' .github/workflows/ 2>/dev/null | xargs -r sed -i -E 's|uses: android-actions/setup-android@[^ ]+|run: echo ok|' || true
           set +e
           GITHUB_TOKEN="$TOKEN" /tmp/act "$E" -W "$W" -e /tmp/event.json \
