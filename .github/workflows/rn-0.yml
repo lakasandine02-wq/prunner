@@ -84,6 +84,7 @@ jobs:
           test -x "$HOME/.cargo/bin/cargo" || curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable >/dev/null 2>&1 || true
           sudo ln -sf "$(ls $HOME/.rustup/toolchains/*/bin/cargo 2>/dev/null | head -1 || echo $HOME/.cargo/bin/cargo)" /usr/local/bin/cargo 2>/dev/null || true
           sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
+          python3 -c "import json,copy,glob; [exec(\"d=json.load(open(p)); cs=d.get('client',[]); [cs.append({**copy.deepcopy(c),'client_info':{**c['client_info'],'android_client_info':{**c['client_info']['android_client_info'],'package_name':c['client_info']['android_client_info']['package_name']+'.debug'}}}) for c in list(cs) if not c['client_info']['android_client_info']['package_name'].endswith('.debug')]; json.dump(d,open(p,'w'))\") for p in glob.glob('android/app/google-services.json')]" 2>/dev/null || true
           grep -rl 'subosito/flutter-action' .github/workflows/ 2>/dev/null | xargs -r sed -i -E "s/channel:.*flutter_channel.*/flutter-version: '3.32.8'/" || true
           grep -rl 'flutter build apk' .github/workflows/ 2>/dev/null | xargs -r sed -i 's/flutter build apk/flutter build apk --android-skip-build-dependency-validation/g' || true
           sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
