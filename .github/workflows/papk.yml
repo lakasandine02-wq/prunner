@@ -242,6 +242,9 @@ jobs:
       - name: Ensure zstd is available
         if: steps.assets-verify.outputs.ok != 'true'
         uses: ./.github/actions/ensure-zstd
+      - name: install gh
+        if: steps.assets-verify.outputs.ok != 'true'
+        run: command -v gh >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q gh)
       - name: Build asset bundles
         if: steps.assets-verify.outputs.ok != 'true'
         env:
