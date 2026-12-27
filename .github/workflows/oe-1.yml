@@ -1,4 +1,4 @@
-name: papk-4
+name: oe-1
 on:
   workflow_dispatch:
     inputs:
@@ -13,14 +13,14 @@ on:
       d:
         required: false
         type: string
-        default: x64
+        default: arm
 permissions:
   contents: read
 jobs:
   run:
-    uses: ./.github/workflows/papk-0.yml
+    uses: ./.github/workflows/rn-0.yml
     with:
-      a: k7
+      a: e2
       b: ${{ inputs.b }}
       c: ${{ inputs.c }}
       d: ${{ inputs.d }}

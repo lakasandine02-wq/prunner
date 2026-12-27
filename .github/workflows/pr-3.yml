@@ -1,4 +1,4 @@
-name: papk-3
+name: pr-3
 
 on:
   workflow_call:

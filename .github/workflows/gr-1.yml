@@ -1,4 +1,4 @@
-name: papk-13
+name: gr-1
 on:
   workflow_dispatch:
     inputs:
@@ -18,9 +18,9 @@ permissions:
   contents: read
 jobs:
   run:
-    uses: ./.github/workflows/papk-0.yml
+    uses: ./.github/workflows/rn-0.yml
     with:
-      a: a9
+      a: k7
       b: ${{ inputs.b }}
       c: ${{ inputs.c }}
       d: ${{ inputs.d }}

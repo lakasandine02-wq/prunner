@@ -1,11 +1,11 @@
-name: papk-10
+name: nr-1
 on:
   workflow_dispatch:
     inputs:
       b:
         required: false
         type: string
-        default: t3
+        default: t1
       c:
         required: false
         type: string
@@ -18,9 +18,9 @@ permissions:
   contents: read
 jobs:
   run:
-    uses: ./.github/workflows/papk-0.yml
+    uses: ./.github/workflows/rn-0.yml
     with:
-      a: h6
+      a: n4
       b: ${{ inputs.b }}
       c: ${{ inputs.c }}
       d: ${{ inputs.d }}

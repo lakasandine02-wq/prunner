@@ -1,4 +1,4 @@
-name: papk-2
+name: pr-2
 
 
 on:
@@ -127,7 +127,7 @@ jobs:
   behavior:
     needs: [behavior-owner, docs, lint-format, shell, workflows, gradle-wrapper, rust-fmt]
     if: needs.behavior-owner.outputs.run == 'true' && inputs.from_build != true
-    uses: ./.github/workflows/papk-3.yml
+    uses: ./.github/workflows/pr-3.yml
     secrets: inherit
     with:
       papk_ref: ${{ inputs.papk_ref }}
