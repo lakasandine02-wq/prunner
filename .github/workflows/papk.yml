@@ -27,7 +27,7 @@ on:
         options: [debug, benchmark, release]
         default: debug
       releases:
-        description: 'JSON object of harness release tags, keys dsh/opencode/ninerouter/openclaw/hermes/hermes_webui/terminal (missing key = rolling latest tag; "none" = build inline; blank dsh tag fails: DSH is a shipped harness, temuan #50). One JSON input because GitHub caps workflow_dispatch at 10 inputs (Tahap 4).'
+        description: 'JSON object of release tags'
         required: false
         default: "{}"
 
@@ -90,7 +90,7 @@ jobs:
     steps:
       - name: step
         run: |
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -123,22 +123,22 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
         run: cargo ndk -t arm64-v8a build --release --locked -p polo''nes-engine
-      - name: Determine Groot availability
+      - name: step
         id: groot
         env:
           GROOT_TOKEN: ${{ secrets.PAPK_TOKEN }}
         run: |
           if [ -n "$GROOT_TOKEN" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
-            echo "Groot token present; Groot will be built from source."
+            echo "ok"
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::GROOT_REPO_TOKEN is not available on this pull_request (Dependabot/fork PRs do not receive secrets). Skipping the Groot build; the PR build uses the committed libgroot.so/libgroot_loader.so in jniLibs."
+            echo "::warning::token unavailable"
           else
-            echo "::error::GROOT_REPO_TOKEN is empty on a non-PR build (${{ github.event_name }}). The Groot checkout cannot proceed; refusing to hide a real token problem."
+            echo "::error::token empty"
             exit 1
           fi
-      - name: Check out Groot sources
+      - name: step
         if: steps.groot.outputs.available == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -200,7 +200,7 @@ jobs:
     steps:
       - name: step
         run: |
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -268,7 +268,7 @@ jobs:
     steps:
       - name: step
         run: |
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -290,7 +290,7 @@ jobs:
     steps:
       - name: step
         run: |
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -336,7 +336,7 @@ jobs:
     steps:
       - name: step
         run: |
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -861,7 +861,7 @@ jobs:
     steps:
       - name: step
         run: |
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -881,7 +881,7 @@ jobs:
     steps:
       - name: step
         run: |
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
