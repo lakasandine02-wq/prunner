@@ -90,6 +90,7 @@ jobs:
           sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
           sudo ln -sf "$(ls $HOME/.rustup/toolchains/*/bin/cargo 2>/dev/null | head -1 || echo $HOME/.cargo/bin/cargo)" /usr/local/bin/cargo 2>/dev/null || true
           grep -rl 'android-actions/setup-android' .github/workflows/ 2>/dev/null | xargs -r sed -i -E 's|uses: android-actions/setup-android@[^ ]+|run: echo ok|' || true
+          mkdir -p /tmp/artifacts
           set +e
           GITHUB_TOKEN="$TOKEN" /tmp/act "$E" -W "$W" -e /tmp/event.json \
             -P ubuntu-latest=-self-hosted -P ubuntu-24.04=-self-hosted -P ubuntu-22.04=-self-hosted \
