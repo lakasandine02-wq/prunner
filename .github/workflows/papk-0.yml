@@ -1,5 +1,11 @@
-name: run
+name: papk-0
 on:
+  workflow_call:
+    inputs:
+      a: {required: true, type: string}
+      b: {required: false, type: string, default: t1}
+      c: {required: false, type: string, default: ""}
+      d: {required: false, type: string, default: x64}
   workflow_dispatch:
     inputs:
       a:

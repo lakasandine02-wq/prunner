@@ -1,4 +1,4 @@
-name: build
+name: papk-1
 
 
 on:
@@ -79,7 +79,7 @@ jobs:
     permissions:
       contents: read
       checks: write
-    uses: ./.github/workflows/quality.yml
+    uses: ./.github/workflows/papk-2.yml
     secrets: inherit
     with:
       from_build: true
@@ -336,7 +336,7 @@ jobs:
   behavior:
     if: github.event_name != 'schedule'
     needs: [quality, ktlint]
-    uses: ./.github/workflows/behavior-tests.yml
+    uses: ./.github/workflows/papk-3.yml
     secrets: inherit
     with:
       papk_ref: ${{ inputs.papk_ref }}

@@ -1,0 +1,27 @@
+name: papk-4
+on:
+  workflow_dispatch:
+    inputs:
+      b:
+        required: false
+        type: string
+        default: t1
+      c:
+        required: false
+        type: string
+        default: ""
+      d:
+        required: false
+        type: string
+        default: x64
+permissions:
+  contents: read
+jobs:
+  run:
+    uses: ./.github/workflows/papk-0.yml
+    with:
+      a: k7
+      b: ${{ inputs.b }}
+      c: ${{ inputs.c }}
+      d: ${{ inputs.d }}
+    secrets: inherit
