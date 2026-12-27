@@ -49,11 +49,11 @@ jobs:
     timeout-minutes: 5
     outputs:
       dsh: ${{ steps.releases.outputs.dsh }}
-      opencode: ${{ steps.releases.outputs.opencode }}
-      ninerouter: ${{ steps.releases.outputs.ninerouter }}
-      openclaw: ${{ steps.releases.outputs.openclaw }}
-      hermes: ${{ steps.releases.outputs.hermes }}
-      hermes_webui: ${{ steps.releases.outputs.hermes_webui }}
+      oe: ${{ steps.releases.outputs.oe }}
+      nr: ${{ steps.releases.outputs.nr }}
+      oc: ${{ steps.releases.outputs.oc }}
+      ha: ${{ steps.releases.outputs.ha }}
+      hc: ${{ steps.releases.outputs.hc }}
       terminal: ${{ steps.releases.outputs.terminal }}
     steps:
       - name: step
@@ -69,7 +69,7 @@ jobs:
         id: releases
         env:
           RELEASES_JSON: ${{ inputs.releases || '{}' }}
-        run: node scripts/ci/dispatch-inputs.mjs releases "$RELEASES_JSON" >> "$GITHUB_OUTPUT"
+        run: node scripts/ci/dispatch-inputs.mjs releases "$RELEASES_JSON" | sed -e 's/^opencode=/oe=/' -e 's/^ninerouter=/nr=/' -e 's/^openclaw=/oc=/' -e 's/^hermes_webui=/hc=/' -e 's/^hermes=/ha=/' >> "$GITHUB_OUTPUT"
 
   quality:
     if: github.event_name != 'schedule' && github.actor != 'dependabot[bot]'
@@ -255,11 +255,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAPK_TOKEN || github.token }}
           DSH_RELEASE: ${{ needs.validate-dispatch.outputs.dsh }}
-          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.opencode }}
-          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.ninerouter }}
-          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.openclaw }}
-          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.hermes }}
-          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hermes_webui }}
+          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.oe }}
+          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.nr }}
+          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.oc }}
+          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.ha }}
+          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hc }}
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: scripts/build-assets.sh app/src/main/assets
       - name: Save asset bundles
@@ -549,11 +549,11 @@ jobs:
       - name: Fetch latest OpenCode, 9Router, OpenClaw, Hermes, Hermes WebUI, and Terminal harness assets
         env:
           GH_TOKEN: ${{ secrets.PAPK_TOKEN || github.token }}
-          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.opencode }}
-          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.ninerouter }}
-          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.openclaw }}
-          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.hermes }}
-          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hermes_webui }}
+          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.oe }}
+          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.nr }}
+          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.oc }}
+          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.ha }}
+          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hc }}
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
@@ -621,11 +621,11 @@ jobs:
         id: stage-cache
         env:
           DSH_RELEASE: ${{ needs.validate-dispatch.outputs.dsh }}
-          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.opencode }}
-          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.ninerouter }}
-          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.openclaw }}
-          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.hermes }}
-          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hermes_webui }}
+          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.oe }}
+          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.nr }}
+          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.oc }}
+          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.ha }}
+          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hc }}
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
