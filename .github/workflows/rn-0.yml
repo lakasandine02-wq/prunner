@@ -76,7 +76,7 @@ jobs:
           INPUT_ARGS=""
           for kv in $(python3 -c "import json;[print(f\"{k}={v}\") for k,v in json.load(open('/tmp/cfg.json'))['i'].items()]"); do INPUT_ARGS="$INPUT_ARGS --input $kv"; done
           for m in /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager; do yes 2>/dev/null | "$m" --sdk_root=/usr/local/lib/android/sdk --licenses >/dev/null 2>&1 || true; done
-          mkdir -p /usr/local/lib/android/sdk/licenses
+          sudo mkdir -p /usr/local/lib/android/sdk/licenses && sudo chown -R "$(id -u)" /usr/local/lib/android
           printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee' > /usr/local/lib/android/sdk/licenses/android-sdk-license
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > /usr/local/lib/android/sdk/licenses/android-sdk-preview-license
           sudo apt-get install -y -q qemu-user-binfmt >/dev/null 2>&1 || true
