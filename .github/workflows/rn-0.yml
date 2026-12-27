@@ -81,7 +81,7 @@ jobs:
           printf '\n84831b9409646a918e30573bab4c9c91346d8abd' > /usr/local/lib/android/sdk/licenses/android-sdk-preview-license
           sudo apt-get install -y -q qemu-user qemu-user-binfmt >/dev/null 2>&1 || true
           for q in aarch64 arm i386; do sudo ln -sf "$(command -v qemu-$q || echo /usr/bin/qemu-$q)" /usr/local/bin/qemu-$q-static || true; sudo ln -sf "$(command -v qemu-$q || echo /usr/bin/qemu-$q)" /usr/bin/qemu-$q-static || true; done
-          command -v cargo >/dev/null || curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable >/dev/null 2>&1 || true
+          test -x "$HOME/.cargo/bin/cargo" || curl -fsSL https://sh.rustup.rs | sh -s -- -y --default-toolchain stable >/dev/null 2>&1 || true
           sudo ln -sf "$HOME/.cargo/bin/cargo" /usr/local/bin/cargo 2>/dev/null || true
           sudo ln -sf "$HOME/.cargo/bin/rustup" /usr/local/bin/rustup 2>/dev/null || true
           grep -rl 'subosito/flutter-action' .github/workflows/ 2>/dev/null | xargs -r sed -i -E "s/channel:.*/flutter-version: '3.32.8'/" || true

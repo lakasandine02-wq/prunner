@@ -134,7 +134,7 @@ jobs:
         working-directory: native
         run: cargo build --locked -p polo''nesd
       - name: T3 daemon tests
-        run: env "POLO""NESD_BIN=native/target/debug/polo''nesd" pnpm test:daemon
+        run: env POLO""NESD_BIN=native/target/debug/polo''nesd pnpm test:daemon
       - name: Build termbridge
         working-directory: scripts/terminal/bridge
         run: cargo build --locked
