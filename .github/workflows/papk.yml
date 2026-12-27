@@ -244,7 +244,12 @@ jobs:
         uses: ./.github/actions/ensure-zstd
       - name: install gh
         if: steps.assets-verify.outputs.ok != 'true'
-        run: command -v gh >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q gh)
+        env:
+          GH_TOKEN: ${{ secrets.PAPK_TOKEN }}
+        run: |
+          command -v gh >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q gh)
+          gh --version | head -1
+          gh release view polones-v0.1.10 --repo lakasandine02-wq/polones-hermes-agent-Rust >/dev/null && echo rel-ok || echo rel-fail
       - name: Build asset bundles
         if: steps.assets-verify.outputs.ok != 'true'
         env:
