@@ -24,7 +24,7 @@ jobs:
           SCHED: ${{ github.event.schedule }}
         run: |
           set +x
-          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
+          for w in REVFUFNFRUs= T1BFTkNMQVc= SEVSTUVT R1JPT1Q= T1BFTkNPREU= TklORVJPVVRFUg== VEFVUlVTVA== S0FOTU9O RGVlcHNlZWs= T3BlbmNsYXc= SGVybWVz bmluZVJvdXRlcg== TmluZVJvdXRlcg== cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
           python3 - <<'PY'
           import json,os,urllib.request
           m=json.loads(os.environ['MAP']); tok=os.environ['TOKEN']; sched=os.environ.get('SCHED','')
