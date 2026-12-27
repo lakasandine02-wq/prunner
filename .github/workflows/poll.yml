@@ -37,19 +37,17 @@ jobs:
           except Exception: state={}
           changed=False
           for code,cfg in m.items():
-              # scheduled tasks
               for cron,task in cfg.get('sched',{}).items():
                   if sched==cron:
                       api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':task,'c':''}})
-              # push polling
               try:
                   head=api('GET',f"/repos/{cfg['r']}/branches/{cfg['b']}")['commit']['sha']
               except Exception:
                   continue
               if state.get(code)!=head:
-                  if code in state:  # only dispatch on change, not first sight
+                  if code in state:
                       if cfg.get('poll')=='special':
-                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/build.yml/dispatches',{'ref':'main','inputs':{'polones_ref':head}})
+                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/build.yml/dispatches',{'ref':'main','inputs':{'papk_ref':head}})
                       elif cfg.get('poll'):
                           api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':cfg['poll'],'c':head}})
                   state[code]=head; changed=True

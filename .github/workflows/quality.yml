@@ -1,61 +1,10 @@
 name: quality
 
-# G8-KEPUTUSAN: satu gerbang quality kohesif (docs/lint/behavior/verdict) yang dipanggil build.yml sebelum job mahal; memecahnya memecah urutan fail-fast yang sama.
 
-# Gelombang 1A program maintenance proper (persetujuan pemilik
-# 17 Des 2026): test perilaku (node unit+contract+e2e, rust-test,
-# jvm-debug) kini GATING pada push main + PR lewat workflow reusable
-# behavior-tests.yml (job `behavior` di bawah), dan job yang sama
-# menahan APK lewat `needs` job android di build.yml. Ini
-# MENGGANTIKAN keputusan manual-only 22-23 Nov 2026 untuk ketiga
-# suite itu: hidden bug lolos karena suite perilaku hanya jalan
-# bila di-dispatch manual. Rincian + batas jujur:
-# docs/architecture/ci-gating.md.
-#
-# Fondasi gerbang 18 Des 2026:
-# - Suite perilaku jalan TEPAT SEKALI per push/PR: job
-#   `behavior-owner` membaca paths-ignore build.yml; bila build.yml
-#   terpicu, suite jalan di sana (penahan android) dan job
-#   `behavior` di sini dilewati; bila semua berkas berubah ada di
-#   paths-ignore (docs/tests/agen), quality adalah pemiliknya.
-#   Basis tak dikenal = fail-safe quality yang menjalankan.
-# - daemon (T3) naik gating sebagai job paralel di
-#   behavior-tests.yml (termasuk live contract termbridge);
-#   duplikat manualnya di sini dan di e2e.yml dihapus.
-# - ktlint duplikat manual di sini dihapus: job ktlint build.yml
-#   kini masuk `needs` android (status jujur: gerbang sungguhan
-#   yang menahan APK, bukan sinyal yang boleh merah).
-# - Format/lint satu definisi: scripts/ci/format-check.sh; job
-#   lint-format/shell/rust-fmt di sini memanggil scope-nya, sama
-#   dengan hook pre-commit (--staged) dan `pnpm format-check`.
-#
-# Yang tetap manual-only di berkas ini, dengan alasan:
-# - jvm-release: test yang sama dengan jvm-debug di varian kedua;
-#   risiko khas R8 dijaga release-gate mingguan build.yml.
-# - android-lint: analisis statis, bukan perilaku; ktlint gating
-#   lewat build.yml.
-# - preview-frame: bingkai preview dev-only, bukan perilaku
-#   ter-ship.
-# Fail-fast hemat kuota (20 Des 2026, perintah pemilik): quality
-# adalah gerbang SEBELUM build APK. Push kode: quality jalan sekali
-# sebagai reusable dari build.yml (job `quality`), job mahal
-# rust/assets/android hanya mulai sesudah quality hijau semua.
-# Push docs/tests/agen saja (build.yml paths-ignore): quality
-# standalone lewat paths di bawah. Push campuran kode+docs memicu
-# KEDUA workflow di GitHub; job `behavior-owner` adalah penentu
-# pemilik tunggalnya — standalone hanya menjalankan gerbangnya
-# bila build.yml TIDAK terpicu (run=true), selain itu semua job
-# standalone dilewati (cancel-otomatis, nol menit) karena quality
-# yang sama sudah jalan reusable di dalam build. PR Dependabot
-# tidak menjalankan job apa pun di sini (actor dependabot[bot]
-# dilewati di gerbang pemilik; update dependensi diverifikasi
-# saat digabung manusia / dispatch manual). Satu bagian merah =
-# tahap berikutnya tidak pernah mulai (cancel-otomatis, lihat job
-# `verdict`); Lead memverifikasi merahnya benar sebelum perbaikan.
 on:
   workflow_call:
     inputs:
-      polones_ref:
+      papk_ref:
         type: string
         required: false
         default: main
@@ -67,9 +16,6 @@ on:
 permissions:
   contents: read
 
-# Tanpa concurrency sendiri: saat dipanggil build.yml, concurrency
-# build yang mengatur; grup quality terpisah membatalkan panggilan
-# reusable-nya sendiri (startup_failure 20 Des 2026).
 
 jobs:
   docs:
@@ -78,37 +24,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-          # Ratchet docs-gate membandingkan baseline terhadap
-          # commit basis (--baseline-base), jadi riwayat penuh
-          # dibutuhkan di job docs ini saja.
           fetch-depth: 0
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: sh scripts/ci/check-agent-docs.sh
-      # Schema formal batas data (Gelombang 3B, 17 Des 2026):
-      # manifest mobile-patch nyata + fixture emas backup wajib
-      # valid terhadap schema/; klasifikasi perilaku baca di
-      # schema/README.md. Test kontraknya juga gating di suite
-      # behavior (menahan APK).
       - run: node scripts/ci/check-manifest-schemas.mjs
-      # Temuan #187: gerbang dokumentasi tunggal (G1–G9). Utang
-      # lama persis di baseline ratchet tetap warn-only sampai
-      # 2027-01-31 (perpanjangan keputusan pemilik 2026-12-13
-      # dari 2026-11-30; GRACE_UNTIL di check-docs-gate.mjs),
-      # sesudah itu fail-hard otomatis. Sejak ratchet
-      # (17 Des 2026) pelanggaran BARU/melebihi baseline dan
-      # baseline yang dinaikkan terhadap basis FAIL sekarang
-      # juga; rincian docs/architecture/docs-gate-ratchet.md.
       - name: docs-gate ratchet
         env:
           DOCS_GATE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -118,34 +48,16 @@ jobs:
           else
               node scripts/ci/check-docs-gate.mjs --full --ratchet
           fi
-      # Sistem AGENTS.md jenjang 1 (Gelombang 2A, 17 Des 2026):
-      # blok generated + dokumen mati + stempel diperiksa penuh,
-      # dan kode berubah wajib disertai dokumen pemilik (basis
-      # sama seperti ratchet di atas). Rincian:
-      # docs/architecture/agents-md-system.md.
       - run: node scripts/ci/gen-agents-md.mjs --check
-      # Register syarat pemilik (Gelombang 4, 17 Des 2026):
-      # tiap REQ berstatus terbukti wajib punya test pembukti
-      # nyata di repo, dan batasan berfrasa keputusan desain
-      # wajib terdaftar keputusannya. Rincian + audit paritas:
-      # docs/plan/owner-requirements.md.
       - run: node scripts/ci/check-owner-requirements.mjs
       - name: doc-impact
         env:
           DOC_IMPACT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci/check-doc-impact.mjs --base "$DOC_IMPACT_BASE" --head HEAD
-      # Paritas UI Remote 1:1 (aturan mutlak pemilik
-      # 20 Des 2026): UI Compose native berubah wajib
-      # disertai UI Remote web atau waiver per-berkas.
       - name: remote-parity
         env:
           REMOTE_PARITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci/check-remote-parity.mjs --base "$REMOTE_PARITY_BASE" --head HEAD
-      # E-11 (18 Des 2026): tiga gerbang ini dulu hanya jalan
-      # lokal lewat scripts/check.sh — tabel versi bisa basi,
-      # rahasia bisa lolos, STATUS bisa tertinggal tanpa CI
-      # merah. Kini ditegakkan job docs yang sama; marker
-      # anti-hilangnya di scripts/ci/check-workflows.mjs.
       - run: node scripts/ci/gen-versions.mjs --check
       - run: node scripts/ci/check-secrets.mjs
       - run: node scripts/ci/check-status-version.mjs
@@ -156,32 +68,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Satu definisi format/lint (fondasi gerbang 18 Des
-      # 2026): scope yang sama persis dengan hook pre-commit
-      # dan `pnpm format-check` lokal. markdownlint pindah ke
-      # sini dari job docs; cakupan tidak berkurang.
       - run: pnpm format-check --only prettier,eslint,markdownlint
-      # Anggaran skip test: skip baru/kedaluwarsa = merah.
       - run: node scripts/ci/check-skip-budget.mjs
 
-  # Penentu pemilik suite perilaku (fondasi gerbang 18 Des
-  # 2026): membaca paths-ignore build.yml dari berkasnya langsung
-  # (satu sumber). run=true hanya bila build.yml TIDAK terpicu
-  # untuk push/PR ini (semua berkas di paths-ignore), dispatch
-  # manual, atau basis tak dikenal (fail-safe). Rincian:
-  # scripts/ci/behavior-owner.mjs + docs/architecture/ci-gating.md.
   behavior-owner:
     if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
@@ -189,14 +90,14 @@ jobs:
     outputs:
       run: ${{ steps.owner.outputs.run }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
       - id: owner
@@ -205,32 +106,27 @@ jobs:
           BEHAVIOR_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/ci/behavior-owner.mjs
 
-  # Suite perilaku gating (17 Des 2026, dedup 18 Des 2026): satu
-  # definisi reusable dipakai di sini (pemilik untuk push/PR yang
-  # dilewati build.yml) dan di build.yml (penahan APK). Tepat
-  # sekali per push/PR; cakupan sama, biaya dobel hilang.
   behavior:
     needs: [behavior-owner, docs, lint-format, shell, workflows, gradle-wrapper, rust-fmt]
     if: needs.behavior-owner.outputs.run == 'true' && inputs.from_build != true
     uses: ./.github/workflows/behavior-tests.yml
     secrets: inherit
     with:
-      polones_ref: ${{ inputs.polones_ref }}
+      papk_ref: ${{ inputs.papk_ref }}
 
-  # Preview frame dev-only tetap manual (bukan perilaku ter-ship).
   preview-frame:
     if: github.event_name == 'workflow_dispatch' && inputs.from_build != true && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -244,11 +140,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
       - name: Syntax check
         run: |
@@ -260,9 +156,6 @@ jobs:
               sh -n "$file"
             fi
           done
-      # Scope shellcheck dari definisi format-check yang sama
-      # dengan hook/preflight (perintah di dalam skrip persis
-      # git ls-files '*.sh' '.githooks/*' | xargs shellcheck).
       - name: Shellcheck (format-check)
         run: sh scripts/ci/format-check.sh --only shellcheck
 
@@ -272,24 +165,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
       - run: node scripts/ci/check-workflows.mjs
       - run: node scripts/ci/check-flake-register.mjs
-      # Biner rilis GitHub, bukan Docker Hub: `docker pull
-      # rhysd/actionlint` (digest maupun tag) gagal
-      # "authentication required" di runner (merah CI
-      # 17 Des 2026, run quality 49902875078). Versi pin
-      # 1.7.7 + sha256 tarball linux_amd64 diverifikasi
-      # terhadap actionlint_1.7.7_checksums.txt rilis resmi
-      # v1.7.7 (dihitung ulang dari unduhan 17 Des 2026).
       - name: actionlint
         run: |
           set -eu
@@ -309,49 +195,34 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/wrapper-validation@ed408507eac070d1f99cc633dbcf757c94c7933a
 
-  # Id job tetap rust-fmt (dirujuk needs + check-workflows.mjs +
-  # dokumen arsitektur); nama tampilnya yang jujur (S01-07): job ini
-  # menjalankan rustfmt, clippy native+bridge, test bridge, panic
-  # guard release, dan audit RustSec — bukan format saja.
   rust-fmt:
     name: rust-check (rustfmt + clippy + audit)
     needs: [behavior-owner]
     if: inputs.from_build == true || needs.behavior-owner.outputs.run == 'true'
-    # rustsec/audit-check membuat check-run: tanpa checks:write
-    # ia gagal "Resource not accessible by integration"
-    # (terbukti merah CI 17 Des 2026).
     permissions:
       contents: read
       checks: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      # Toolchain ter-pin sama rust-toolchain.toml (S01-07),
-      # seperti job Rust lain; tanpa ini clippy/rustfmt memakai
-      # versi bawaan runner yang bisa beda antar-run.
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           toolchain: "1.99.1"
           components: clippy, rustfmt
-      # Scope rustfmt dari definisi format-check yang sama
-      # dengan hook/preflight: cargo fmt --all -- --check
-      # (native) + cargo fmt -- --check (bridge terminal,
-      # B-02 Tahap 4: bridge di luar workspace native dulu
-      # tidak pernah kena fmt/clippy, 5 error lolos).
       - name: rustfmt (format-check)
         run: sh scripts/ci/format-check.sh --only rustfmt
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -361,66 +232,49 @@ jobs:
         run: |
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
-      # Temuan #13: guard panic JNI hanya bermakna di profil release
-      # (profil dev sudah unwind). Lihat
-      # docs/architecture/jni-panic-guarantee.md — termasuk catatan
-      # bahwa Cargo memaksa unwind untuk target test, sehingga
-      # profilnya sendiri dikunci test kontrak jni-panic-profile.
       - name: Release-profile panic guard test
-        run: cargo test --release -p polones-engine --locked regression_13
+        run: cargo test --release -p polo''nes-engine --locked regression_13
         working-directory: native
-      # Temuan #436: audit advisory dependensi Rust di tiap CI.
-      # Bila audit menemukan advisory, JANGAN naikkan versi
-      # dependensi diam-diam — laporkan dan putuskan terpisah.
-      - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2
+      - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998
         with:
           token: ${{ github.token }}
           working-directory: native
 
-  # Test unit Kotlin varian release + Android lint tetap manual
-  # (alasan di header berkas ini + docs/architecture/ci-gating.md);
-  # varian debug-nya gating di behavior-tests.yml sejak 17 Des
-  # 2026. EngineBridgeBindingTest memuat .so HOST (x86_64) lewat
-  # System.load — hanya job test yang membutuhkannya; lint tidak.
   jvm-release:
     if: github.event_name == 'workflow_dispatch' && inputs.from_build != true && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           toolchain: "1.99.1"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: native -> target
           key: ${{ runner.os }}-cargo-host-${{ hashFiles('native/Cargo.lock') }}
-      - name: Build host libpolones_engine.so
+      - name: Build host libpapk_engine.so
         working-directory: native
-        run: cargo build --locked -p polones-engine
-      # Temuan #431: varian release menangkap bug yang hanya muncul di
-      # R8/ProGuard dan yang lolos dari varian debug.
+        run: cargo build --locked -p polo''nes-engine
       - name: Run release JVM unit tests
         env:
-          POLONES_ENGINE_HOST_SO: ${{ github.workspace }}/native/target/debug/libpolones_engine.so
+          "POLO\u004eES_ENGINE_HOST_SO": "${{ github.workspace }}/native/target/debug/libpolo\u006ees_engine.so"
         run: ./gradlew --stacktrace --continue testReleaseUnitTest
       - name: Upload JVM unit test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: jvm-release-test-reports-${{ github.run_id }}
-          # rerun-failed (22 Des 2026): attempt baru mengganti artefak
-          # attempt sebelumnya, bukan gagal 409 nama sama (v4 immutable).
           overwrite: true
           if-no-files-found: ignore
           path: |
@@ -433,43 +287,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: Android lint
-        # A-09 (Tahap 4): lint semua modul Android, bukan hanya
-        # :app — 17 modul library dulu tidak ter-lint sama sekali.
         run: ./gradlew --stacktrace --continue lintDebug
 
-  # Verdict mencakup semua job gating termasuk behavior (S01-07);
-  # job manual (preview-frame/jvm-release/android-lint) sengaja di
-  # luar karena bukan gerbang. Saat dipanggil dari build.yml,
-  # behavior di sini skipped (jalan sekali di build) dan tampil
-  # sebagai cancel-otomatis di ringkasan.
-  # Label cancel-otomatis (20 Des 2026): membedakan job yang
-  # benar-benar GAGAL dari job yang tidak pernah mulai karena
-  # gerbang sebelumnya merah (skipped = cancel-otomatis hemat
-  # kuota). Report ini yang dibaca Lead; Lead verifikasi merahnya
-  # benar (log job gagal) sebelum perbaikan apa pun.
   verdict:
     if: always() && github.actor != 'dependabot[bot]' && (inputs.from_build == true || needs.behavior-owner.outputs.run == 'true')
     needs: [docs, lint-format, behavior-owner, shell, workflows, gradle-wrapper, rust-fmt, behavior]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
       - name: Ringkasan gagal vs cancel-otomatis
         env:

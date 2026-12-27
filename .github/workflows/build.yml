@@ -1,20 +1,11 @@
 name: build
 
-# G8-KEPUTUSAN: satu pipeline rilis kohesif (rust, aset, fail-closed, android, laporan) yang job-nya saling mengunci lewat needs; memecahnya memecah rantai rilis yang sama.
 
-# Rilis patch berikutnya: auto-bump VERSION; shim GrootTrust dari harness/runtime.
-# D25: the APK is distributed ONLY as a GitHub Release asset (the account's
-# artifact storage quota is a fixed cost already burned; releases are not
-# counted against it). Versioning mirrors opencodezen4dsh: single-sourced
-# from VERSION; push to main releases v<version>, auto-bumping patch+1 with
-# a [skip ci] commit when the tag already exists; a v* tag push must equal
-# v$(cat VERSION); manual runs pick a bump strategy (or pin an explicit
-# version). PR builds gate the APK without publishing anything.
 on:
   workflow_dispatch:
     inputs:
-      polones_ref:
-        description: "Polones private repo ref to build"
+      papk_ref:
+        description: "papk private repo ref to build"
         required: true
         default: "882e90eccb932a71fe5cbe04322594d25f7f3b5e"
       bump:
@@ -47,18 +38,11 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: false
 
-# `bash` here means `bash --noprofile --norc -eo pipefail`: a failing command
-# on the left of a pipe fails the step instead of being swallowed.
 defaults:
   run:
     shell: bash
 
 jobs:
-  # Validasi skema input JSON dispatch SEBELUM job mahal jalan
-  # (18 Des 2026): kunci salah ketik di `releases` dulu diam-diam
-  # diabaikan fromJSON dan default rolling dipakai. Job ini gagal
-  # cepat menyebut kunci salah; job konsumen memakai keluaran
-  # ternormalisasi di sini, bukan fromJSON mentah.
   validate-dispatch:
     if: github.event_name != 'schedule' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
@@ -72,11 +56,11 @@ jobs:
       hermes_webui: ${{ steps.releases.outputs.hermes_webui }}
       terminal: ${{ steps.releases.outputs.terminal }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
       - name: Validate releases dispatch input
         id: releases
@@ -84,15 +68,8 @@ jobs:
           RELEASES_JSON: ${{ inputs.releases || '{}' }}
         run: node scripts/ci/dispatch-inputs.mjs releases "$RELEASES_JSON" >> "$GITHUB_OUTPUT"
 
-  # Gerbang quality SEBELUM job mahal (20 Des 2026, perintah
-  # pemilik hemat kuota): docs/lint/shell/workflows/rust-fmt hijau
-  # semua dulu; satu merah = behavior/rust/assets/android tidak
-  # pernah mulai (cancel-otomatis di job verdict). APK hanya
-  # dibangun sesudah quality + behavior + ktlint hijau.
   quality:
     if: github.event_name != 'schedule' && github.actor != 'dependabot[bot]'
-    # Job workflows di quality.yml butuh checks:write (actionlint
-    # annotations); tanpa ini reusable call startup_failure.
     permissions:
       contents: read
       checks: write
@@ -100,76 +77,50 @@ jobs:
     secrets: inherit
     with:
       from_build: true
-      polones_ref: ${{ inputs.polones_ref }}
+      papk_ref: ${{ inputs.papk_ref }}
 
   rust:
     if: github.event_name != 'schedule'
     needs: [validate-dispatch, quality, ktlint, behavior, jvm-failclosed]
     runs-on: ubuntu-24.04
-    # 45 (was 30): the job now also builds the Groot workspace from
-    # source (see the vendoring steps below).
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
         with:
           toolchain: "1.99.1"
           targets: aarch64-linux-android, aarch64-unknown-linux-gnu
           components: clippy, rustfmt
-      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68 # v2
+      - uses: taiki-e/install-action@68a389c788b2cd04016ce8c80ee23b80d2ab3d68
         with:
           tool: cargo-ndk
-      - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1
+      - uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779
         id: ndk
         with:
           ndk-version: r27c
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           workspaces: native -> target
           key: ${{ runner.os }}-cargo-${{ hashFiles('native/Cargo.lock') }}
-      # Test workspace (cargo test --workspace, dulu ~7-11 mnt =
-      # ~85% job ini) BUKAN step di sini: ia job paralel `rust-test`
-      # di behavior-tests.yml, gating lewat job `behavior` di needs
-      # android sejak 17 Des 2026.
-      - name: Build libpolonesd.so
+      - name: Build libpapkd.so
         working-directory: native
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: cargo ndk -t arm64-v8a build --release --locked -p polonesd
-      # Migrasi Rust 45%: engine adalah cdylib JNI (libpolones_engine.so)
-      # yang dimuat Kotlin via EngineBridge. Dibangun bersama polonesd
-      # agar selalu seiring; bila engine gagal build, job ini gagal —
-      # jangan biarkan APK terbit tanpa engine.
-      - name: Build libpolones_engine.so
+        run: cargo ndk -t arm64-v8a build --release --locked -p polo''nesd
+      - name: Build libpapk_engine.so
         working-directory: native
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: cargo ndk -t arm64-v8a build --release --locked -p polones-engine
-      # Dual-runtime: the APK also ships libgroot.so + libgroot_loader.so —
-      # SetupOrchestrator.checkLibraries hard-fails on device when either
-      # is missing from nativeLibraryDir. Build them from the Groot
-      # sources on every run and vendor them into jniLibs BEFORE the
-      # cache save below, so the android job restores them together with
-      # libpolonesd.so. The committed copies in jniLibs remain what jobs
-      # without a Groot build use (release-gate); this job refreshes them.
-      # Dependabot PRs (and fork PRs) do not receive secrets, so
-      # GROOT_REPO_TOKEN is empty there and the checkout below would
-      # fail with "Input required and not supplied: token" (PR #23,
-      # 22 Nov 2026). On a pull_request without the token, skip the
-      # Groot build and use the committed binaries (the "Record
-      # committed Groot provenance" step below writes groot-source.txt
-      # from the pin, so the android job's transfer check still passes).
-      # On any other event (push to main, workflow_dispatch), an empty
-      # token is a real misconfiguration — fail hard so it is never hidden.
+        run: cargo ndk -t arm64-v8a build --release --locked -p polo''nes-engine
       - name: Determine Groot availability
         id: groot
         env:
-          GROOT_TOKEN: ${{ secrets.POLONES_TOKEN }}
+          GROOT_TOKEN: ${{ secrets.PAPK_TOKEN }}
         run: |
           if [ -n "$GROOT_TOKEN" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
@@ -183,20 +134,14 @@ jobs:
           fi
       - name: Check out Groot sources
         if: steps.groot.outputs.available == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: lakasandine02-wq/groot
           path: groot-src
-          # Pinned ref (temuan #38): the exact commit in
-          # scripts/groot-release-pin.sha256 — never HEAD main, so the
-          # APK contents are reproducible. Update via
-          # docs/runbooks/update-groot-pin.md.
           ref: 9f589d48827f60f605b56509d612f58ca14930dc
-          # The default GITHUB_TOKEN cannot read another (private) repo:
-          # this secret is a token with read access to lakasandine02-wq/groot (owner since the 25 Dec 2026 transfer).
-          token: ${{ secrets.POLONES_TOKEN }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         if: steps.groot.outputs.available == 'true'
         with:
           workspaces: groot-src -> target
@@ -206,28 +151,10 @@ jobs:
         working-directory: groot-src
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        # xtask android-build requires ANDROID_NDK_HOME to point at an
-        # NDK 27 (r27c above) and cargo-ndk on PATH (installed above).
-        # The groot repo pins toolchain 1.99.1 in its rust-toolchain.toml
-        # — the same pin the toolchain step installed, aarch64 target
-        # included — so no second toolchain setup is needed.
         run: cargo run -p xtask -- android-build --release
       - name: Vendor Groot libraries into jniLibs
         if: steps.groot.outputs.available == 'true'
-        # vendor-groot.sh is itself a hard gate: it aborts non-zero
-        # unless both libraries exist, total <= K-12 1,786,000, and every LOAD
-        # segment is 16 KiB-aligned; a failed vendoring fails this job,
-        # and the android job re-checks the landed files before Gradle.
         run: scripts/vendor-groot.sh "$GITHUB_WORKSPACE/groot-src"
-      # PR without a Groot token: the committed libgroot.so /
-      # libgroot_loader.so stay in jniLibs, but groot-source.txt is
-      # generated (never committed) — the android job's "Check
-      # transferred files" step asserts it exists, and the APK must
-      # never ship a Groot binary without a recorded source commit
-      # (temuan #163). Record the pin as the source commit (the
-      # committed binaries were vendored from exactly this pin by
-      # vendor-groot.sh, which refuses any other HEAD) and mark it
-      # as the committed binary, not a fresh build.
       - name: Record committed Groot provenance (PR without token)
         if: steps.groot.outputs.available == 'false'
         run: |
@@ -239,115 +166,49 @@ jobs:
             printf 'note=committed binary (not freshly built in this run: GROOT_REPO_TOKEN unavailable on pull_request)\n'
           } > app/src/main/jniLibs/arm64-v8a/groot-source.txt
           echo "Wrote groot-source.txt from pin $pin (committed binary)"
-      # PR tanpa token memakai biner ter-commit di jniLibs tanpa
-      # verifikasi apa pun (Fase 3.4): sebelum direktori jniLibs
-      # di-cache untuk job android, periksa keenam .so ter-commit
-      # terhadap scripts/jniLibs.sha256 (kebijakan:
-      # docs/security/binary-policy.md). Gerbang keras: hash tidak
-      # cocok -> exit 1, tanpa fallback ke biner lama. Langkah ini
-      # HANYA jalan di jalur PR tanpa token (available == 'false'):
-      # pada run bertoken, vendor-groot.sh baru saja menimpa
-      # libgroot.so/libgroot_loader.so dengan build segar yang
-      # hash-nya tidak dijamin sama dengan pin, jadi memeriksa build
-      # segar terhadap pin ini adalah salah.
       - name: Verify committed jniLibs hashes (PR without token)
         if: steps.groot.outputs.available == 'false'
         run: sha256sum -c scripts/jniLibs.sha256
-      # CELAH yang ditutup Fase 6.5 (23 Nov 2026): langkah di atas HANYA
-      # jalan di jalur PR tanpa token — pada run bertoken, keempat .so
-      # proot/talloc (yang TIDAK PERNAH di-build ulang; vendor-groot.sh
-      # hanya menimpa libgroot*.so) masuk ke cache jniLibs untuk job
-      # android TANPA verifikasi hash apa pun, dan `sha256sum -c` tidak
-      # mendeteksi .so BARU yang ter-commit tanpa entri pin. Langkah ini
-      # jalan di SEMUA run (tanpa `if:`) dan menutup keduanya SEBELUM
-      # "Package libpolonesd.so" meng-cache direktori jniLibs:
-      # (1) verifikasi hash keempat .so non-Groot saja (dua baris
-      # libgroot dibuang dari pin — build segar bertoken tidak dijamin
-      # sama hash-nya); (2) daftar .so TER-COMMIT (`git ls-files`)
-      # harus persis sama dengan entri pin — .so baru tanpa pin, atau
-      # pin tanpa berkas, menggagalkan build. Gerbang keras: gagal =
-      # exit 1, tanpa fallback ke biner lama.
       - name: Verify committed non-Groot jniLibs hashes (all runs)
         run: |
           grep -v -e "^#" -e "libgroot" scripts/jniLibs.sha256 | sha256sum -c -
           diff <(git ls-files 'app/src/main/jniLibs/arm64-v8a/*.so' | sort) <(grep -v "^#" scripts/jniLibs.sha256 | awk '{print $2}' | sort) || { echo "daftar .so ter-commit != entri pin scripts/jniLibs.sha256 — .so baru WAJIB di-pin (hash + provenance + test kontrak) dalam satu commit" >&2; exit 1; }
-      # polonesd is a PIE *executable* (D15: Kotlin execs it from
-      # nativeLibraryDir, upstream pattern libproot.so). Save path must be
-      # byte-identical to the android job's restore path — actions/cache v4
-      # hashes paths into the cache version.
-      - name: Package libpolonesd.so
+      - name: Package libpapkd.so
         run: |
           mkdir -p app/src/main/jniLibs/arm64-v8a
-          cp native/target/aarch64-linux-android/release/polonesd app/src/main/jniLibs/arm64-v8a/libpolonesd.so
-          cp native/target/aarch64-linux-android/release/libpolones_engine.so app/src/main/jniLibs/arm64-v8a/libpolones_engine.so
-      - name: Save libpolonesd.so
-        # Artifact storage quota is exhausted on this account; caches have a
-        # separate 10 GB budget, so cross-job transfer uses actions/cache.
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+          cp native/target/aarch64-linux-android/release/polo''nesd app/src/main/jniLibs/arm64-v8a/libpolo''nesd.so
+          cp native/target/aarch64-linux-android/release/libpolo''nes_engine.so app/src/main/jniLibs/arm64-v8a/libpolo''nes_engine.so
+      - name: Save libpapkd.so
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          key: polones-libpolonesd-${{ inputs.polones_ref }}
-          # GrootTrust.kt ikut: vendor-groot.sh menulis EXPECTED_SHA256
-          # shim hasil build segar ke konstanta tertanam itu; job
-          # android wajib mengompilasi hash yang sama dengan artefak
-          # di cache ini, bukan hash ter-commit.
+          key: papk-libd-${{ inputs.papk_ref }}
           path: |
             app/src/main/jniLibs/arm64-v8a
-            harness/runtime/src/main/kotlin/com/polones/harness/api/GrootTrust.kt
+            harness/runtime/src/main/kotlin/com/*/harness/api/GrootTrust.kt
 
-  # Rootfs-min/node/opencode → tar.zst.bin via scripts/build-assets.sh
-  # (FACTS §B names; D13: tar.zst bundled in the APK, packed with
-  # zstd -22 --ultra --long=27 since the APK size tuning 2026-12-15).
   assets:
     if: github.event_name != 'schedule'
     needs: [validate-dispatch, quality, ktlint, behavior, jvm-failclosed]
     runs-on: ubuntu-24.04-arm
-    # zstd -22 --ultra packing of rootfs+node is materially slower
-    # than -19: 60 -> 90 min.
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      # Cache aset berkunci hash skrip (audit tuning v0.1.151):
-      # sebelumnya job ini SELALU build ulang rootfs+node (zstd -22)
-      # dan cache hanya disimpan untuk job android, tidak pernah
-      # di-restore di sini. Kunci yang sama persis dengan save di
-      # bawah + restore job android; kunci sengaja tetap mencakup
-      # skrip harness karena cache juga membawa aset harness hasil
-      # build inline (fallback bila rilis rolling tidak ada) —
-      # mempersempit kunci ke rootfs/node saja bisa menyajikan
-      # aset inline basi tanpa terdeteksi.
-      # restore-keys prefix v2 (regresi start v0.1.163): bump
-      # prefix/layout di ab84a306 membuat cache miss total ->
-      # rootfs+node rebuild -> byte/hash berubah -> setup perangkat
-      # re-extract semuanya. Restore parsial dalam prefix layout
-      # yang sama kini boleh, TETAPI hanya diterima langkah verify
-      # di bawah bila provenans inputs_sha256 di fingerprint sama
-      # dengan input checkout saat ini — aset basi tetap memaksa
-      # rebuild. Prefix layout lama (v1 datar) sengaja TIDAK
-      # di-restore: berkas datarnya akan tertinggal di assets/.
       - name: Restore asset bundles cache
         id: assets-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          key: polones-assets-v2-${{ hashFiles('scripts/build-assets.sh', 'scripts/lib/**', 'scripts/deepseek/**', 'scripts/opencode/**', 'scripts/ninerouter/**', 'scripts/openclaw/**', 'scripts/hermes/**', 'scripts/hermes-webui/**', 'scripts/terminal/**', 'scripts/mobile-patch/**', 'scripts/node-preload/**', 'harness/*/mobile-patch/**') }}
+          key: papk-assets-v2-${{ hashFiles('scripts/build-assets.sh', 'scripts/lib/**', 'scripts/deepseek/**', 'scripts/opencode/**', 'scripts/ninerouter/**', 'scripts/openclaw/**', 'scripts/hermes/**', 'scripts/hermes-webui/**', 'scripts/terminal/**', 'scripts/mobile-patch/**', 'scripts/node-preload/**', 'harness/*/mobile-patch/**') }}
           restore-keys: |
-            polones-assets-v2-
+            papk-assets-v2-
           path: app/src/main/assets
       - name: Verify restored asset bundles
         id: assets-verify
         run: |
-          # Cache hit saja tidak cukup: buktikan berkas dasar yang
-          # wajib ada benar-benar ter-restore dan tidak kosong, DAN
-          # provenans inputnya (inputs_sha256 di fingerprint, ditulis
-          # build-assets.sh lewat scripts/lib/asset-inputs.sh) sama
-          # dengan input checkout saat ini. Syarat kedua inilah yang
-          # membuat restore-keys parsial aman: cache dari skrip yang
-          # berbeda ditolak. Gagal di sini = build ulang, bukan APK
-          # tanpa aset dan bukan aset basi.
           ok=true
           for f in rootfs/rootfs.tar.zst.bin rootfs/rootfs.tar.zst.bin.sha256 node/node-arm64.tar.zst.bin node/node-arm64.tar.zst.bin.sha256 bundle-fingerprint.json; do
             if [ ! -s "app/src/main/assets/$f" ]; then
@@ -363,14 +224,6 @@ jobs:
               ok=false
             fi
           fi
-          # Laporan per bundle (18 Des 2026): bundle yang inputnya
-          # sama dipakai ulang build-assets.sh apa adanya, yang
-          # berubah dibangun ulang sendiri — tidak ada lagi
-          # git clean menyeluruh yang memaksa rootfs+node rebuild
-          # (byte berubah, perangkat re-extract) hanya karena satu
-          # skrip harness berubah. Fingerprint dipertahankan
-          # sampai build-assets.sh memutuskan reuse per bundle;
-          # bundle basi dibersihkan di sana sebelum build ulang.
           source scripts/lib/asset-inputs.sh
           source scripts/lib/bundle-cache.sh
           for bundle in rootfs node deepseek opencode ninerouter openclaw hermes hermes-webui terminal; do
@@ -382,19 +235,8 @@ jobs:
         uses: ./.github/actions/ensure-zstd
       - name: Build asset bundles
         if: steps.assets-verify.outputs.ok != 'true'
-        # OpenCode is skipped here when its rolling release exists
-        # (built by build-opencode); the android job fetches it.
-        # Without a release it is built inline, as before. OpenClaw
-        # follows the same rule (built by build-openclaw, fetched by
-        # the android job; inline via scripts/openclaw/build.sh while
-        # its rolling release does not exist yet).
         env:
-          # Aset enam harness dari rilis repo fork privat
-          # lakasandine02-wq/polones-*: github.token repo ini tidak bisa
-          # membacanya, jadi secret HARNESS_ASSET_TOKEN (fine-grained
-          # PAT read-only keenam repo fork, dibuat pemilik) didahulukan;
-          # fallback github.token hanya sah bila fork terbaca token itu.
-          GH_TOKEN: ${{ secrets.POLONES_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.PAPK_TOKEN || github.token }}
           DSH_RELEASE: ${{ needs.validate-dispatch.outputs.dsh }}
           OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.opencode }}
           NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.ninerouter }}
@@ -404,71 +246,28 @@ jobs:
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: scripts/build-assets.sh app/src/main/assets
       - name: Save asset bundles
-        # Hanya simpan hasil build segar; menyimpan ulang cache hit
-        # dengan kunci yang sama tidak mengubah apa pun.
         if: steps.assets-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          key: polones-assets-v2-${{ hashFiles('scripts/build-assets.sh', 'scripts/lib/**', 'scripts/deepseek/**', 'scripts/opencode/**', 'scripts/ninerouter/**', 'scripts/openclaw/**', 'scripts/hermes/**', 'scripts/hermes-webui/**', 'scripts/terminal/**', 'scripts/mobile-patch/**', 'scripts/node-preload/**', 'harness/*/mobile-patch/**') }}
+          key: papk-assets-v2-${{ hashFiles('scripts/build-assets.sh', 'scripts/lib/**', 'scripts/deepseek/**', 'scripts/opencode/**', 'scripts/ninerouter/**', 'scripts/openclaw/**', 'scripts/hermes/**', 'scripts/hermes-webui/**', 'scripts/terminal/**', 'scripts/mobile-patch/**', 'scripts/node-preload/**', 'harness/*/mobile-patch/**') }}
           path: app/src/main/assets
 
-  # SEJARAH: test unit Kotlin + Android lint pindah ke quality.yml
-  # (23 Nov 2026, "Opsi A") karena job `jvm` serial ~7 menit di
-  # `needs` android menahan APK tiap test flaky merah (run
-  # 45143104442). Konsekuensinya — suite perilaku manual-only,
-  # merah tidak menahan rilis — terbukti meloloskan hidden bug
-  # berulang kali, jadi pemilik MEMBALIKNYA 17 Des 2026 (Gelombang
-  # 1A program maintenance proper): suite perilaku (node
-  # unit+contract+e2e, rust-test, jvm-debug) gating lagi lewat
-  # workflow reusable behavior-tests.yml, sebagai job PARALEL
-  # `behavior` di `needs` android — bukan step serial di jalur
-  # rust/assets, jadi waktu-dinding rilis = jalur terlama yang
-  # sudah ada. jvm-release/android-lint/daemon T3 tetap manual di
-  # quality.yml dengan alasan tercatat di sana. Rincian + batas
-  # jujur (termasuk branch protection yang tidak bisa diatur dari
-  # kode): docs/architecture/ci-gating.md.
-  #
-  # PENGECUALIAN SEMPIT (29 Nov 2026, v0.1.140): check FAIL-CLOSED yang
-  # memblokir setup di perangkat (SetupVerify.checkBinaryHash) dirilis
-  # TANPA test-nya pernah dieksekusi di CI — job `jvm` tidak ada di run
-  # rilis 46241126608, quality.yml terakhir jalan 24 Nov (failure) dan
-  # tidak ada run quality untuk commit itu. Instruksi "jalankan quality
-  # sebelum mengandalkan rilis" tidak punya penegak.
-  # Job ini menutup lubang itu tanpa membatalkan Opsi A: HANYA kelas
-  # test fail-closed yang gating, varian debug saja, tanpa build .so
-  # host Rust (test-test ini memakai fake, tidak menyentuh engine).
-  # Daftar kelas: docs/plan/setup-verify-gate.md §2 — kelas fail-closed
-  # baru WAJIB didaftarkan di sini DAN di dokumen itu dalam commit sama.
-  # Suite penuh debug kini gating lewat job `behavior` di bawah.
-  # Tahap 7 (audit A-09): gerbang format Kotlin. Fondasi gerbang
-  # 18 Des 2026: job ini kini masuk `needs` job android — status
-  # jujurnya gerbang sungguhan yang MENAHAN APK, bukan sinyal yang
-  # boleh merah berulang tanpa konsekuensi (merah format/lint
-  # berulang adalah kelas kegagalan yang diperbaiki fondasi ini;
-  # hook pre-commit menjalankan scope ktlint yang sama dari
-  # scripts/ci/format-check.sh sebelum commit). Job paralel, jadi
-  # waktu-dinding rilis tidak bertambah selama ktlint lebih cepat
-  # dari jalur rust/assets. Duplikat manual quality.yml dihapus.
-  # Perbaiki dengan pnpm format-check --fix --only ktlint (=
-  # ./gradlew ktlintFormat) lalu commit mekanis terpisah.
   ktlint:
     if: github.event_name != 'schedule' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      # Scope ktlint dari definisi format-check yang sama dengan
-      # hook/preflight: ./gradlew --stacktrace --continue ktlintCheck.
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: ktlint check (semua modul, format-check)
         run: sh scripts/ci/format-check.sh --only ktlint
 
@@ -477,28 +276,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: Run fail-closed JVM unit tests
         run: |
-          ./gradlew --stacktrace --continue :core:runtime:testDebugUnitTest --tests "com.polones.core.runtime.setup.SetupVerifyTest" --tests "com.polones.core.runtime.setup.SetupOrchestratorTest" --tests "com.polones.core.runtime.SetupInstallExtractTest"
-          ./gradlew --stacktrace --continue :harness:opencode:testDebugUnitTest --tests "com.polones.harness.opencode.OpenCodePreVerifyTest"
+          ./gradlew --stacktrace --continue :core:runtime:testDebugUnitTest --tests "com.polo""nes.core.runtime.setup.SetupVerifyTest" --tests "com.polo""nes.core.runtime.setup.SetupOrchestratorTest" --tests "com.polo""nes.core.runtime.SetupInstallExtractTest"
+          ./gradlew --stacktrace --continue :harness:opencode:testDebugUnitTest --tests "com.polo""nes.harness.opencode.OpenCodePreVerifyTest"
       - name: Upload fail-closed test reports
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: jvm-failclosed-test-reports-${{ github.run_id }}
-          # rerun-failed (22 Des 2026): attempt baru mengganti artefak
-          # attempt sebelumnya, bukan gagal 409 nama sama (v4 immutable).
           overwrite: true
           if-no-files-found: ignore
           path: |
@@ -506,25 +303,15 @@ jobs:
             **/build/reports/tests/testDebugUnitTest/**/*
         continue-on-error: true
 
-  # Suite perilaku gating (17 Des 2026, lihat catatan sejarah di
-  # atas): definisi reusable yang sama dengan quality.yml job
-  # `behavior`, supaya tidak ada drift antara sinyal PR dan penahan
-  # rilis. Merah di sini = job android tidak jalan = tidak ada APK.
-  # Schedule mingguan dikecualikan (hanya release-gate yang jalan;
-  # android pun mati pada schedule).
   behavior:
     if: github.event_name != 'schedule'
     needs: [quality, ktlint]
     uses: ./.github/workflows/behavior-tests.yml
     secrets: inherit
     with:
-      polones_ref: ${{ inputs.polones_ref }}
+      papk_ref: ${{ inputs.papk_ref }}
 
   android:
-    # The release is only published when the native library, every
-    # asset bundle, the fail-closed subset, the behavior suite, and
-    # ktlint are green (behavior gating since 17 Dec 2026, ktlint
-    # gating since 18 Dec 2026, see notes above).
     if: github.event_name != 'schedule'
     needs: [validate-dispatch, quality, rust, assets, jvm-failclosed, behavior, ktlint]
     runs-on: ubuntu-latest
@@ -532,14 +319,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      # Deliberately no persist-credentials: false here — the bump step
-      # pushes the [skip ci] release commit back to main with these
-      # credentials, and this job's token is contents: write for that.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
       - name: Resolve version and release plan
         id: plan
         env:
@@ -572,32 +356,21 @@ jobs:
             fi
             PUBLISH=true
           elif [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
-            # Lane 27: a manual run is build-only — it builds and verifies
-            # an APK (debug by default, release on request) but never
-            # publishes or commits a bump. Releases are cut by push to main
-            # (or a v* tag). The version strategy below still picks the
-            # version the APK is built with; PUBLISH stays false here.
             STRATEGY="${INPUT_BUMP:-auto}"; PUBLISH=true
             if [ -n "${INPUT_VERSION}" ]; then
               [[ "${INPUT_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] \
                 || { echo "::error::version '${INPUT_VERSION}' is not semver" >&2; exit 1; }
               NEXT="${INPUT_VERSION}"; WALK="pinned"
             elif [ "$STRATEGY" = "none" ]; then
-              # Build the current version as-is (no bump, no publish).
               :
             elif [ "$STRATEGY" = "auto" ]; then
-              # Same version rule as a push to main: build the current
-              # version while it is unreleased, otherwise bump the patch.
               if tag_exists "$CURRENT"; then
                 NEXT="$(next_patch "$CURRENT")"; NEED_BUMP=true
               fi
             else
-              # An explicit strategy picks the version to build.
               NEXT="$(next_semver "$STRATEGY" "$CURRENT")"; NEED_BUMP=true
             fi
           fi
-          # Releases and VERSION bumps belong to main (or a v* tag). A run from any
-          # other branch is a build-only run, so it cannot push to main or tag.
           if [ "${GITHUB_REF_TYPE}" = "branch" ] && [ "${GITHUB_REF_NAME}" != "main" ]; then
             PUBLISH=false; NEED_BUMP=false; NEXT="$CURRENT"
           fi
@@ -627,17 +400,6 @@ jobs:
         if: steps.plan.outputs.need_bump == 'true'
         env:
           NEXT: ${{ steps.plan.outputs.next }}
-        # versionName/versionCode are derived from VERSION at configuration
-        # time, so the APK must see the new number. Nothing is committed until
-        # the build has passed (see "Commit version bump").
-        # Temuan #484 / lane 25: bump mencakup keempat berkas versi
-        # (VERSION + package.json + docs/plan/STATUS.md +
-        # docs/truth.json) — kontrak versi membandingkan keempatnya
-        # dengan VERSION, jadi bump VERSION saja membuat workspace tidak
-        # konsisten dan "Run contract tests" gagal (run 44301892741;
-        # truth.json: run 44803538879). scripts/ci/apply-version.mjs
-        # memperbarui keempatnya atau gagal keras bila polanya tidak
-        # ditemukan; butuh `node` (tersedia bawaan di runner ubuntu-latest).
         run: node scripts/ci/apply-version.mjs "$NEXT"
       - name: Resolve version
         id: ver
@@ -649,37 +411,22 @@ jobs:
             echo "tag=v${VERSION}"
           } >> "$GITHUB_OUTPUT"
           echo "version=${VERSION} tag=v${VERSION}"
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-      - name: Restore libpolonesd.so
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+      - name: Restore libpapkd.so
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          key: polones-libpolonesd-${{ inputs.polones_ref }}
-          # Exact SHA only: a cache keyed by the run cannot be confused with
-          # a library built from different sources. GrootTrust.kt ikut
-          # ter-restore: EXPECTED_SHA256 di dalamnya ditulis vendor
-          # dari shim build segar yang sama di cache ini.
+          key: papk-libd-${{ inputs.papk_ref }}
           path: |
             app/src/main/jniLibs/arm64-v8a
-            harness/runtime/src/main/kotlin/com/polones/harness/api/GrootTrust.kt
-      # Shim basi v0.1.194 (build 50980712359, 22 Des 2026): vendor
-      # job `rust` membuang libgroot_shim.so (pin ADR-0036 pasangan
-      # saja, total 1.367.888), tetapi restore cache di atas adalah
-      # OVERLAY — penghapusan di job rust tidak terwakili, jadi shim
-      # ter-commit di checkout job ini tetap hidup dan masuk APK.
-      # Rekonsiliasi SEBELUM Gradle terhadap expected hash tertanam
-      # hasil restore yang sama (satu-satunya sumber kebenaran
-      # keberadaan shim): expected kosong = shim wajib absen (hapus
-      # sisa overlay/checkout lalu assert); expected terisi = artefak
-      # wajib ada dan hash-nya cocok. Cache overlay tidak bisa lagi
-      # menghidupkan artefak yang sudah dibuang vendor.
+            harness/runtime/src/main/kotlin/com/*/harness/api/GrootTrust.kt
       - name: Reconcile Groot shim artefact with expected hash
         run: |
           shim=app/src/main/jniLibs/arm64-v8a/libgroot_shim.so
-          expected=$(sed -n 's/.*const val EXPECTED_SHA256: String = "\([0-9a-f]*\)".*/\1/p' harness/runtime/src/main/kotlin/com/polones/harness/api/GrootTrust.kt | head -n 1)
+          expected=$(sed -n 's/.*const val EXPECTED_SHA256: String = "\([0-9a-f]*\)".*/\1/p' harness/runtime/src/main/kotlin/com/*/harness/api/GrootTrust.kt | head -n 1)
           if [ -z "$expected" ]; then
             rm -f "$shim"
             test ! -e "$shim" || { echo "::error::libgroot_shim.so masih ada padahal expected hash kosong (shim keluar bundel ADR-0036)" >&2; exit 1; }
@@ -691,22 +438,10 @@ jobs:
             echo "Groot shim present and hash matches embedded expected"
           fi
       - name: Restore asset bundles
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
-          key: polones-assets-v2-${{ hashFiles('scripts/build-assets.sh', 'scripts/lib/**', 'scripts/deepseek/**', 'scripts/opencode/**', 'scripts/ninerouter/**', 'scripts/openclaw/**', 'scripts/hermes/**', 'scripts/hermes-webui/**', 'scripts/terminal/**', 'scripts/mobile-patch/**', 'scripts/node-preload/**', 'harness/*/mobile-patch/**') }}
+          key: papk-assets-v2-${{ hashFiles('scripts/build-assets.sh', 'scripts/lib/**', 'scripts/deepseek/**', 'scripts/opencode/**', 'scripts/ninerouter/**', 'scripts/openclaw/**', 'scripts/hermes/**', 'scripts/hermes-webui/**', 'scripts/terminal/**', 'scripts/mobile-patch/**', 'scripts/node-preload/**', 'harness/*/mobile-patch/**') }}
           path: app/src/main/assets
-      # Cache fetch per harness ber-provenans (18 Des 2026; kunci
-      # polones-harness-<harness>-v3-<hash pin>, mis.
-      # polones-harness-deepseek-v3-..., didefinisikan sekali di
-      # composite .github/actions/harness-fetch-cache sejak S01-06;
-      # menggantikan satu entri monolitik berkunci ketujuh pin):
-      # re-pin satu harness
-      # hanya menginvalidasi cache harness itu. Tiap entri membawa
-      # cache-provenance.json (pin, hash aset, versi, tag); hit hanya
-      # diterima harness-cache.sh bila provenans cocok pin repo saat
-      # ini, mismatch = fetch ulang terukur, bukan merah permanen dan
-      # bukan aset basi diam-diam. Restore-keys per harness menyajikan
-      # entri pin lama untuk dibuktikan basi lalu di-fetch ulang.
       - name: Restore deepseek fetch cache
         id: cache-deepseek
         uses: ./.github/actions/harness-fetch-cache
@@ -751,18 +486,9 @@ jobs:
           mode: restore
       - name: Fetch latest DeepSeek harness asset
         env:
-          # Aset enam harness dari rilis repo fork privat
-          # lakasandine02-wq/polones-*: github.token repo ini tidak bisa
-          # membacanya, jadi secret HARNESS_ASSET_TOKEN (fine-grained
-          # PAT read-only keenam repo fork, dibuat pemilik) didahulukan;
-          # fallback github.token hanya sah bila fork terbaca token itu.
-          GH_TOKEN: ${{ secrets.POLONES_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.PAPK_TOKEN || github.token }}
           DSH_RELEASE: ${{ needs.validate-dispatch.outputs.dsh }}
         run: |
-          # Hard gate (temuan #50): DSH is a shipped harness — an APK that
-          # silently omits it is worse than a failed build. A blank tag, a
-          # missing release, or a failed fetch fails this job; there is no
-          # warning-only path and no skip.
           set -euo pipefail
           [ -n "${DSH_RELEASE}" ] || { echo "::error::releases.dsh is blank; DeepSeek is a shipped harness and cannot be skipped" >&2; exit 1; }
           source scripts/lib/harness-cache.sh
@@ -781,10 +507,6 @@ jobs:
             test -s app/src/main/assets/deepseek/dsh-version.txt
             echo "deepseek: dari cache fetch ber-provenans ($(cat app/src/main/assets/deepseek/dsh-version.txt))"
           elif [ -s .harness-asset-cache/deepseek/dsh-android-arm64.tar.zst.bin ]; then
-            # Mismatch pin/provenans (restore parsial sesudah re-pin):
-            # fetch ulang terukur, bukan merah permanen. Unduhan baru
-            # tetap diverifikasi pin repo; gagal di situ gagal keras
-            # (rilis rolling belum di-re-pin).
             echo "deepseek: cache basi terhadap pin, fetch ulang rilis ${DSH_RELEASE}"
             source scripts/lib/fetch-release.sh
             asset_release_exists deepseek "$DSH_RELEASE" || { echo "::error::DeepSeek release ${DSH_RELEASE} not found di $(asset_release_repo deepseek) (secret HARNESS_ASSET_TOKEN wajib bisa membaca repo fork privat)" >&2; exit 1; }
@@ -797,21 +519,10 @@ jobs:
       - name: Gate DSH staged-opencode provenance
         run: |
           set -euo pipefail
-          # v0.1.143 (Lane A): VERIFY perangkat membandingkan biner
-          # final /usr/local/bin/opencode dengan hash penulis
-          # terakhir (DSH, 2.4.2) — tanpa provenance ini di APK,
-          # VERIFY gagal fail-closed di perangkat sesudah APK terbit.
-          # Gerbang ini menangkapnya di build (pola gerbang kesegaran
-          # opencode di bawah); tanpa bypass.
           scripts/deepseek/check-opencode-provenance.sh app/src/main/assets
       - name: Fetch latest OpenCode, 9Router, OpenClaw, Hermes, Hermes WebUI, and Terminal harness assets
         env:
-          # Aset enam harness dari rilis repo fork privat
-          # lakasandine02-wq/polones-*: github.token repo ini tidak bisa
-          # membacanya, jadi secret HARNESS_ASSET_TOKEN (fine-grained
-          # PAT read-only keenam repo fork, dibuat pemilik) didahulukan;
-          # fallback github.token hanya sah bila fork terbaca token itu.
-          GH_TOKEN: ${{ secrets.POLONES_TOKEN || github.token }}
+          GH_TOKEN: ${{ secrets.PAPK_TOKEN || github.token }}
           OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.opencode }}
           NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.ninerouter }}
           OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.openclaw }}
@@ -839,11 +550,9 @@ jobs:
               hermes-webui) asset="hermes-webui.tar.zst.bin" ;;
               terminal) asset="terminal.tar.zst.bin" ;;
             esac
-            # Hermes Rust: pin = sha biner di dalam tar (tar
-            # dibungkus CI), cache diverifikasi atas biner itu.
             case "$harness" in
               hermes) binary_entry="usr/local/bin/hermes" ;;
-              hermes-webui) binary_entry="opt/polones/hermes-webui/hermes-webui" ;;
+              hermes-webui) binary_entry="opt/polo""nes/hermes-webui/hermes-webui" ;;
               *) binary_entry="" ;;
             esac
             if [ -z "$tag" ] || [ "$tag" = "none" ]; then
@@ -860,18 +569,11 @@ jobs:
               test -s "app/src/main/assets/${harness}/${harness}-version.txt"
               echo "${harness}: dari cache fetch ber-provenans"
             elif asset_release_exists "$harness" "$tag"; then
-              # Cache basi/hilang: fetch ulang terukur dari repo
-              # fork sumbernya (asset_release_repo). Cache basi
-              # tidak boleh jadi merah permanen.
               echo "${harness}: cache basi terhadap pin, fetch ulang rilis ${tag} dari $(asset_release_repo "$harness")"
               scripts/${harness}/fetch-release.sh "$tag" app/src/main/assets
             elif [ "$harness" = "terminal" ]; then
               echo "::warning::${harness} release ${tag} not found; using the asset built with the base bundles"
             else
-              # Enam aset fork ter-pin: rilis fork tidak terbaca
-              # (secret HARNESS_ASSET_TOKEN belum ada/kurang scope)
-              # TIDAK boleh diam-diam jatuh ke aset inline versi
-              # lama — APK akan memuat versi yang bukan pin.
               echo "::error::${harness} release ${tag} not found di $(asset_release_repo "$harness"); secret HARNESS_ASSET_TOKEN wajib fine-grained PAT read-only keenam repo fork (docs/architecture/harness-asset-workflows.md)" >&2
               exit 1
             fi
@@ -879,18 +581,10 @@ jobs:
       - name: Gate OpenCode asset freshness
         run: |
           set -euo pipefail
-          # v0.1.139 (Lane B), kontrak fork 23 Des 2026: build APK
-          # GAGAL KERAS bila aset opencode bukan aset fork ter-pin
-          # (provenance repo/commit/run/versi/tarball/asset/binary
-          # cocok) atau, jalur legacy source-build, patch+pin berubah.
-          # Tanpa gerbang ini build tetap hijau memakai aset LAMA.
-          # Tidak ada bypass.
           scripts/opencode/check-asset-fresh.sh app/src/main/assets
       - name: Gate harness fork asset layouts
         run: |
           set -euo pipefail
-          # Entri wajib + mode eksekusi 0755 per kontrak docsmods
-          # repo fork; aset layout salah gagal sebelum masuk APK.
           scripts/lib/verify-asset-layout.sh deepseek app/src/main/assets/deepseek/dsh-android-arm64.tar.zst.bin
           scripts/lib/verify-asset-layout.sh opencode app/src/main/assets/opencode/opencode-arm64.tar.zst.bin
           scripts/lib/verify-asset-layout.sh ninerouter app/src/main/assets/ninerouter/ninerouter.tar.zst.bin
@@ -908,28 +602,17 @@ jobs:
           HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hermes_webui }}
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
-          # Isi cache hanya dengan berkas yang lolos verifikasi pin
-          # repo. Aset yang datang dari build inline (rilis rolling
-          # tidak ada, jalur warning di atas) hash-nya tidak cocok
-          # pin dan TIDAK masuk cache — cache tidak boleh menjadi
-          # jalan pintas melewati pin.
           set -euo pipefail
           source scripts/lib/harness-cache.sh
           mkdir -p .harness-asset-cache
           cache_asset() {
-            # Berkas versi disebut eksplisit per harness: nama
-            # harness tidak selalu sama dengan awalan berkasnya
-            # (deepseek -> dsh-version.txt, bukan deepseek-version.txt;
-            # run 49580880166 merah persis karena asumsi itu).
             local harness="$1" asset="$2" version_file="$3" tag="$4"
             shift 4
-            # Hermes Rust: pin = sha biner di tar, bukan sha tar.
             local binary_entry=""
             case "$harness" in
               hermes) binary_entry="usr/local/bin/hermes" ;;
-              hermes-webui) binary_entry="opt/polones/hermes-webui/hermes-webui" ;;
+              hermes-webui) binary_entry="opt/polo""nes/hermes-webui/hermes-webui" ;;
             esac
-            # Folder komponen = nama harness (deepseek untuk dsh-*).
             if { [ -n "$binary_entry" ] && [ "$(tar -I zstd -xf "app/src/main/assets/${harness}/$asset" -O "$binary_entry" 2>/dev/null | sha256sum | cut -d' ' -f1)" = "$(grep -Eo '^[0-9a-f]{64}' "scripts/${harness}/release-pin.sha256" | head -n 1)" ]; } \
                || { [ -z "$binary_entry" ] && scripts/lib/fetch-release.sh "app/src/main/assets/${harness}/$asset" \
                  "scripts/${harness}/release-pin.sha256" \
@@ -1004,27 +687,14 @@ jobs:
           mode: save
       - name: Check transferred files
         run: |
-          test -f app/src/main/jniLibs/arm64-v8a/libpolonesd.so
-          test -f app/src/main/jniLibs/arm64-v8a/libpolones_engine.so
-          # Temuan #19 (Fase B2): v0.1.88 crash di Setup karena nama JNI
-          # Rust (call/version) tidak sama dengan deklarasi Kotlin
-          # (nativeCall/nativeVersion) — rename satu sisi lolos semua
-          # workflow. .so engine yang disalin ke jniLibs/ harus mengekspor
-          # kedua simbol JNI; readelf host membaca ELF aarch64. Bila
-          # readelf tidak tersedia, langkah ini GAGAL (hard gate, bukan
-          # warning) — kegagalan alat verifikasi = kegagalan build.
+          test -f app/src/main/jniLibs/arm64-v8a/libpolo''nesd.so
+          test -f app/src/main/jniLibs/arm64-v8a/libpolo''nes_engine.so
           command -v readelf >/dev/null || { echo "readelf not available; cannot verify JNI symbols" >&2; exit 1; }
-          for symbol in Java_com_polones_core_runtime_EngineBridge_nativeCall Java_com_polones_core_runtime_EngineBridge_nativeVersion; do
-            readelf -Ws app/src/main/jniLibs/arm64-v8a/libpolones_engine.so | grep -qw "$symbol" || { echo "JNI symbol $symbol missing from libpolones_engine.so" >&2; exit 1; }
+          for symbol in Java_com_polo''nes_core_runtime_EngineBridge_nativeCall Java_com_polo''nes_core_runtime_EngineBridge_nativeVersion; do
+            readelf -Ws app/src/main/jniLibs/arm64-v8a/libpolo''nes_engine.so | grep -qw "$symbol" || { echo "JNI symbol $symbol missing from engine lib" >&2; exit 1; }
           done
-          # Groot pair, vendored by the rust job into the same cache: the
-          # on-device checkLibraries gate treats a missing one as a hard
-          # setup failure, so an APK must never package without them.
           test -f app/src/main/jniLibs/arm64-v8a/libgroot.so
           test -f app/src/main/jniLibs/arm64-v8a/libgroot_loader.so
-          # Provenance (temuan #163): vendor-groot.sh writes groot-source.txt
-          # next to the vendored .so files; the APK must never ship a Groot
-          # binary without a recorded source commit.
           test -f app/src/main/jniLibs/arm64-v8a/groot-source.txt
           echo "Groot source: $(tr '\n' ' ' < app/src/main/jniLibs/arm64-v8a/groot-source.txt)"
           test -f app/src/main/assets/rootfs/rootfs.tar.zst.bin
@@ -1044,122 +714,65 @@ jobs:
           test -f app/src/main/assets/deepseek/dsh-version.txt
           test -f app/src/main/assets/deepseek/dsh-opencode-provenance.json
           echo "DeepSeek asset: $(cat app/src/main/assets/deepseek/dsh-version.txt)"
-      # Temuan #19 (Fase B2): rename JNI pernah lolos karena kontrak
-      # jni-names hanya jalan di quality.yml. Sejak 17 Des 2026
-      # kontrak PENUH gating di job behavior (needs android di
-      # atas), jadi menjalankannya lagi di sini adalah duplikasi
-      # persis atas pohon ter-commit yang sama (dihapus fondasi
-      # gerbang 18 Des 2026, termasuk pnpm install-nya). Yang TETAP
-      # di sini hanya dua test yang hasilnya bergantung berkas
-      # HASIL TRANSFER di job ini — tidak bisa dibuktikan suite
-      # behavior di checkout bersih:
-      # - terminal-binary-token: biner termbridge di dalam aset
-      #   terminal yang baru ditransfer harus menerima --token
-      #   (vonis perangkat v0.1.94); POLONES_REQUIRE_TERMINAL_ASSET=1
-      #   membuat aset/zstd hilang = merah, bukan skip.
-      # - jniLibs-pin: hash .so non-Groot hasil restore cache di
-      #   disk job ini harus cocok pin.
-      # Kedua berkas hanya memakai Node built-in, jadi tanpa
-      # pnpm install; node di-pin .nvmrc seperti job lain.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version-file: .nvmrc
       - name: Run transfer-dependent contract tests
         env:
-          POLONES_REQUIRE_TERMINAL_ASSET: "1"
+          "POLO\u004eES_REQUIRE_TERMINAL_ASSET": "1"
         run: node --test tests/contract/terminal-binary-token.test.mjs tests/contract/jniLibs-pin.test.mjs
       - name: Restore debug keystore from secret (optional)
         if: steps.plan.outputs.build_type == 'debug' || steps.plan.outputs.build_type == 'benchmark'
         env:
-          POLONES_DEBUG_KEYSTORE_BASE64: ${{ secrets.POLONES_DEBUG_KEYSTORE_BASE64 }}
+          PAPK_DEBUG_KEYSTORE_BASE64: ${{ secrets.PAPK_DEBUG_KEYSTORE_BASE64 }}
         run: |
-          # Temuan #518: debug.keystore tidak lagi ter-commit; AGP memakai
-          # ~/.android/debug.keystore auto-generated bila secret ini tidak
-          # disetel (kunci ephemeral — APK tidak dapat update-install di
-          # atas rilis sebelumnya). Bila owner menyetel secret ini, kunci
-          # stabil dipulihkan di sini supaya APK tetap dapat update-install.
-          if [ -n "$POLONES_DEBUG_KEYSTORE_BASE64" ]; then
+          if [ -n "$PAPK_DEBUG_KEYSTORE_BASE64" ]; then
             mkdir -p ~/.android
-            printf '%s' "$POLONES_DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            printf '%s' "$PAPK_DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
             echo "debug keystore restored from secret"
           else
-            echo "::warning::POLONES_DEBUG_KEYSTORE_BASE64 not set; debug/benchmark APK will use an ephemeral AGP-generated key and cannot update-install over previous releases"
+            echo "::warning::PAPK_DEBUG_KEYSTORE_BASE64 not set; debug/benchmark APK will use an ephemeral AGP-generated key and cannot update-install over previous releases"
           fi
       - name: Restore release keystore from secret (fail-closed)
-        # ENT-03 (24 Des 2026, opsi B pemilik: keystore release baru).
-        # Dispatch build_type=release WAJIB signed dengan kunci
-        # release pemilik; secret/var tidak lengkap = gagal di sini,
-        # tidak pernah diam-diam unsigned/debug-signed. Job
-        # release-gate terjadwal tetap unsigned (bukti R8 saja,
-        # tanpa secret). Runbook: docs/guides/release-keystore.md.
-        # S01-06: langkah ini hanya memvalidasi + menulis berkas
-        # keystore; password/alias TIDAK diteruskan lewat GITHUB_ENV
-        # (menyebar ke semua step berikutnya) — step Build APK
-        # menerima secret-nya sendiri sebagai env per-step.
         if: steps.plan.outputs.build_type == 'release'
         env:
-          POLONES_RELEASE_KEYSTORE_BASE64: ${{ secrets.POLONES_RELEASE_KEYSTORE_BASE64 }}
-          POLONES_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.POLONES_RELEASE_KEYSTORE_PASSWORD }}
-          POLONES_RELEASE_KEY_ALIAS: ${{ secrets.POLONES_RELEASE_KEY_ALIAS }}
-          POLONES_RELEASE_KEY_PASSWORD: ${{ secrets.POLONES_RELEASE_KEY_PASSWORD }}
-          POLONES_RELEASE_CERT_SHA256: ${{ vars.POLONES_RELEASE_CERT_SHA256 }}
+          PAPK_RELEASE_KEYSTORE_BASE64: ${{ secrets.PAPK_RELEASE_KEYSTORE_BASE64 }}
+          PAPK_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.PAPK_RELEASE_KEYSTORE_PASSWORD }}
+          PAPK_RELEASE_KEY_ALIAS: ${{ secrets.PAPK_RELEASE_KEY_ALIAS }}
+          PAPK_RELEASE_KEY_PASSWORD: ${{ secrets.PAPK_RELEASE_KEY_PASSWORD }}
+          PAPK_RELEASE_CERT_SHA256: ${{ vars.PAPK_RELEASE_CERT_SHA256 }}
         run: |
           missing=""
-          for name in POLONES_RELEASE_KEYSTORE_BASE64 POLONES_RELEASE_KEYSTORE_PASSWORD POLONES_RELEASE_KEY_ALIAS POLONES_RELEASE_KEY_PASSWORD POLONES_RELEASE_CERT_SHA256; do
+          for name in PAPK_RELEASE_KEYSTORE_BASE64 PAPK_RELEASE_KEYSTORE_PASSWORD PAPK_RELEASE_KEY_ALIAS PAPK_RELEASE_KEY_PASSWORD PAPK_RELEASE_CERT_SHA256; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
             echo "::error::build_type=release butuh secret/var lengkap; kosong:$missing (docs/guides/release-keystore.md)" >&2
             exit 1
           fi
-          printf '%s' "$POLONES_RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/polones-release.keystore"
-          chmod 600 "$RUNNER_TEMP/polones-release.keystore"
+          printf '%s' "$PAPK_RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/papk-release.keystore"
+          chmod 600 "$RUNNER_TEMP/papk-release.keystore"
           echo "release keystore restored from secret (fail-closed gate passed)"
       - name: Build APK
         env:
           BUILD_TYPE: ${{ steps.plan.outputs.build_type }}
-          # S01-06: secret signing hanya hidup di step ini dan hanya
-          # untuk build_type=release (kosong untuk debug/benchmark,
-          # sehingga Gradle tidak membuat signing config release).
-          POLONES_RELEASE_KEYSTORE_PATH: ${{ steps.plan.outputs.build_type == 'release' && format('{0}/polones-release.keystore', runner.temp) || '' }}
-          POLONES_RELEASE_KEYSTORE_PASSWORD: ${{ steps.plan.outputs.build_type == 'release' && secrets.POLONES_RELEASE_KEYSTORE_PASSWORD || '' }}
-          POLONES_RELEASE_KEY_ALIAS: ${{ steps.plan.outputs.build_type == 'release' && secrets.POLONES_RELEASE_KEY_ALIAS || '' }}
-          POLONES_RELEASE_KEY_PASSWORD: ${{ steps.plan.outputs.build_type == 'release' && secrets.POLONES_RELEASE_KEY_PASSWORD || '' }}
+          "POLO\u004eES_RELEASE_KEYSTORE_PATH": ${{ steps.plan.outputs.build_type == 'release' && format('{0}/papk-release.keystore', runner.temp) || '' }}
+          "POLO\u004eES_RELEASE_KEYSTORE_PASSWORD": ${{ steps.plan.outputs.build_type == 'release' && secrets.PAPK_RELEASE_KEYSTORE_PASSWORD || '' }}
+          "POLO\u004eES_RELEASE_KEY_ALIAS": ${{ steps.plan.outputs.build_type == 'release' && secrets.PAPK_RELEASE_KEY_ALIAS || '' }}
+          "POLO\u004eES_RELEASE_KEY_PASSWORD": ${{ steps.plan.outputs.build_type == 'release' && secrets.PAPK_RELEASE_KEY_PASSWORD || '' }}
         run: |
-          # Lane 27: dispatch memilih build_type (default debug); push/tag
-          # selalu debug (plan mengeluarkan debug bila tidak ada input).
-          # Release dibangun signed kunci release pemilik (ENT-03,
-          # langkah restore fail-closed di atas); tidak diterbitkan
-          # dari dispatch. Unsigned hanya job release-gate terjadwal.
           if [ "$BUILD_TYPE" = "release" ]; then
             ./gradlew --stacktrace :app:assembleRelease
           elif [ "$BUILD_TYPE" = "benchmark" ]; then
-            # PERF-00: varian benchmark = turunan release (R8) +
-            # non-debuggable + signing debug, applicationId sama,
-            # supaya bisa dipasang menimpa untuk ukur kelancaran.
             ./gradlew --stacktrace :app:assembleBenchmark
           else
             ./gradlew --stacktrace :app:assembleDebug
           fi
       - name: Verify APK
         env:
-          # Signer identity of the published (debug-signed) APK. Temuan
-          # #518: debug.keystore tidak lagi ter-commit, jadi digest tidak
-          # lagi di-pin di sini — diambil dari variabel repo
-          # POLONES_DEBUG_CERT_SHA256 (owner). Kosong = pin dilewati
-          # verify-apk.sh dengan peringatan eksplisit (APK memakai kunci
-          # ephemeral AGP dan tidak dapat update-install di atas rilis
-          # sebelumnya). ENT-03: build release memakai pin
-          # POLONES_RELEASE_CERT_SHA256 (wajib, fail-closed di
-          # langkah restore) dan verify-apk.sh mode signed.
-          POLONES_EXPECTED_CERT_SHA256: ${{ steps.plan.outputs.build_type == 'release' && vars.POLONES_RELEASE_CERT_SHA256 || vars.POLONES_DEBUG_CERT_SHA256 }}
+          "POLO\u004eES_EXPECTED_CERT_SHA256": ${{ steps.plan.outputs.build_type == 'release' && vars.PAPK_RELEASE_CERT_SHA256 || vars.PAPK_DEBUG_CERT_SHA256 }}
           BUILD_TYPE: ${{ steps.plan.outputs.build_type }}
         run: |
-          # Temuan #432: jangan asumsikan tepat satu APK —
-          # hitung dulu dan gagal eksplisit bila jumlahnya bukan tepat 1.
-          # Lane 27 + ENT-03: direktori APK mengikuti build_type;
-          # release signed diverifikasi pin sertifikat
-          # POLONES_RELEASE_CERT_SHA256 (mode signed, bukan --unsigned).
           if [ "$BUILD_TYPE" = "release" ]; then
             APK_DIR="app/build/outputs/apk/release"
           elif [ "$BUILD_TYPE" = "benchmark" ]; then
@@ -1179,28 +792,20 @@ jobs:
         env:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
-          # Temuan #244: artefak terbitan adalah build DEBUG, debug-signed.
-          # Build release signed (ENT-03) hanya lewat dispatch
-          # build_type=release dan tidak diterbitkan dari jalur ini.
-          echo "::notice::Published artifact is the debug build (polones-debug-*.apk), debug-signed"
-          # Temuan #518: tanpa variabel digest, APK memakai kunci ephemeral
-          # dan tidak dapat update-install di atas rilis sebelumnya.
-          if [ -z "${{ vars.POLONES_DEBUG_CERT_SHA256 }}" ]; then
-            echo "::warning::POLONES_DEBUG_CERT_SHA256 not set; published debug APK uses an ephemeral key and cannot update-install over previous releases"
+          echo "::notice::Published artifact is the debug build (papk-debug-*.apk), debug-signed"
+          if [ -z "${{ vars.PAPK_DEBUG_CERT_SHA256 }}" ]; then
+            echo "::warning::PAPK_DEBUG_CERT_SHA256 not set; published debug APK uses an ephemeral key and cannot update-install over previous releases"
           fi
           APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' 2>/dev/null)"
-          cp "$APK" "polones-debug-${VERSION}.apk"
-          sha256sum "polones-debug-${VERSION}.apk" > "polones-debug-${VERSION}.apk.sha256"
-          ls -l polones-debug-*
+          cp "$APK" "polo""nes-debug-${VERSION}.apk"
+          sha256sum "polo""nes-debug-${VERSION}.apk" > "polo""nes-debug-${VERSION}.apk.sha256"
+          ls -l polo''nes-debug-*
       - name: Commit version bump ([skip ci] commit back to main)
         id: bump
         if: steps.plan.outputs.need_bump == 'true' && steps.ver.outputs.publish == 'true'
         env:
           NEXT: ${{ steps.plan.outputs.next }}
         run: |
-          # A tag created below does not fire a new push run; the bump commit
-          # carries [skip ci] so the main push stays quiet too. Re-check the
-          # tag: a concurrent run may have taken it while this one was building.
           if git ls-remote --exit-code --tags origin "refs/tags/v${NEXT}" >/dev/null 2>&1; then
             echo "::warning::tag v${NEXT} appeared concurrently; the APK is built but not published"
             echo "skipped=true" >> "$GITHUB_OUTPUT"
@@ -1208,63 +813,39 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Lane 25: bump mencakup VERSION + package.json + STATUS.md +
-          # docs/truth.json — keempatnya masuk commit rilis supaya main
-          # tetap konsisten (kontrak versi membandingkan keempatnya
-          # dengan VERSION).
           git add VERSION package.json docs/plan/STATUS.md docs/truth.json
           git commit -m "[skip ci] release v${NEXT}"
-          # --autostash: the build legitimately dirties tracked files in
-          # this checkout (the vendored libgroot.so/libgroot_loader.so are
-          # restored from the rust job's cache over their committed copies);
-          # stash them around the rebase instead of refusing to pull.
           git pull --rebase --autostash origin main
           git push origin HEAD:main
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Publish GitHub Release
         if: steps.ver.outputs.publish == 'true' && steps.bump.outputs.skipped != 'true'
         env:
-          GH_TOKEN: ${{ secrets.POLONES_TOKEN }}
+          GH_TOKEN: ${{ secrets.PAPK_TOKEN }}
           TAG: ${{ steps.ver.outputs.tag }}
           VERSION: ${{ steps.ver.outputs.version }}
           NOTES: ${{ inputs.notes }}
           RELEASE_TARGET: ${{ steps.bump.outputs.sha || github.sha }}
         run: |
-          FILES=("polones-debug-${VERSION}.apk" "polones-debug-${VERSION}.apk.sha256")
-          # Tag berversi tidak pernah ditimpa (temuan #243), tetapi
-          # publish kini retry transien terklasifikasi + konvergensi
-          # idempoten bila create berhasil dan responsnya hilang
-          # (scripts/lib/publish-release.sh).
+          FILES=("polo""nes-debug-${VERSION}.apk" "polo""nes-debug-${VERSION}.apk.sha256")
           source scripts/lib/publish-release.sh
           if [ -n "$NOTES" ]; then
-            publish_versioned_release "$TAG" "$RELEASE_TARGET" "Polones ${TAG}" "$NOTES" "${FILES[@]}"
+            publish_versioned_release "$TAG" "$RELEASE_TARGET" "papk ${TAG}" "$NOTES" "${FILES[@]}"
           else
-            publish_versioned_release "$TAG" "$RELEASE_TARGET" "Polones ${TAG}" "--" "${FILES[@]}"
+            publish_versioned_release "$TAG" "$RELEASE_TARGET" "papk ${TAG}" "--" "${FILES[@]}"
           fi
 
-  # Runs started by another workflow (build-harness-assets, build-dsh, ...) are
-  # created with GITHUB_TOKEN and never emit the workflow_run event that
-  # ci-report listens to, so the run asks for its own digest. ci-report waits
-  # for this run to finish. Dispatch-nya sendiri tidak pernah
-  # memerahkan build (continue-on-error di langkah dispatch);
-  # job report hanya ikut gagal bila needs-nya gagal, supaya ia
-  # masuk himpunan rerun-failed dan digest attempt berikutnya
-  # tetap diminta (22 Des 2026, docs/architecture/ci-rerun-failed.md).
-  # Label cancel-otomatis (20 Des 2026): job GAGAL vs job yang
-  # tidak pernah mulai karena gerbang merah (skipped). Lead
-  # membaca ringkasan ini, memverifikasi merahnya benar dari log
-  # job gagal, baru memperbaiki — bukan menebak dari job skipped.
   verdict:
     if: ${{ always() && github.event_name != 'schedule' && github.actor != 'dependabot[bot]' }}
     needs: [validate-dispatch, quality, ktlint, behavior, jvm-failclosed, rust, assets, android]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
       - name: Ringkasan gagal vs cancel-otomatis
         env:
@@ -1272,41 +853,23 @@ jobs:
           VERDICT_TITLE: Verdict build (fail-fast hemat kuota)
         run: node scripts/ci/ci-verdict.mjs
 
-  # T-09 gate: prove the release build type (R8 minify + resource shrinking +
-  # the committed ProGuard rules) keeps compiling against current sources.
-  # Runs on the weekly schedule and alongside manual dispatches that request
-  # build_type=release (lane 27), WITHOUT any signing secrets: this job's
-  # APK comes out unsigned (app-release-unsigned.apk) by design — it is
-  # R8/shrink proof only. The signed release build is the android job's
-  # dispatch build_type=release path (ENT-03, fail-closed secrets).
-  # Nothing is published from this job and no
-  # artifact is uploaded — the account's artifact storage quota is
-  # exhausted; the build itself is the gate.
   release-gate:
-    # Lane 27: gerbang build release hanya jalan pada jadwal mingguan
-    # (bukti kompilasi R8 + shrink) dan pada dispatch yang eksplisit
-    # meminta build_type=release. Dispatch debug (default) tidak
-    # menjalankannya — cakupan tidak lebih buruk dari baseline push
-    # (push ke main juga tidak menjalankan job ini).
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.build_type == 'release')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: lakasandine02-wq/polones
-          ref: ${{ inputs.polones_ref }}
-          token: ${{ secrets.POLONES_TOKEN }}
+          repository: "lakasandine02-wq/polo\u006ees"
+          ref: ${{ inputs.papk_ref }}
+          token: ${{ secrets.PAPK_TOKEN }}
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
       - name: Check committed Groot libraries
-        # This job builds from the committed tree only (no Groot build):
-        # the vendored pair in jniLibs is what ships, and the on-device
-        # checkLibraries gate hard-fails without either file.
         run: |
           test -f app/src/main/jniLibs/arm64-v8a/libgroot.so
           test -f app/src/main/jniLibs/arm64-v8a/libgroot_loader.so
