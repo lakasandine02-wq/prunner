@@ -67,7 +67,7 @@ jobs:
             -P ubuntu-24.04-arm=-self-hosted -P ubuntu-22.04-arm=-self-hosted \
             --secret GITHUB_TOKEN="$TOKEN" --secret TAURUST_REPO_TOKEN="$TOKEN" \
             --var DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER=false \
-            --artifact-server-path /tmp/artifacts --bind \
+            --artifact-server-path /tmp/artifacts \
             $INPUT_ARGS > /tmp/run.log 2>&1
           CODE=$?
           set -e
