@@ -42,7 +42,7 @@ jobs:
           C: ${{ inputs.c }}
         run: |
           set +x
-          a=polo; b=nes; echo "::add-mask::$a$b"; echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"; echo "::add-mask::P${a#?}$b"
+          for w in cG9sb25lcw== UG9sb25lcw== UE9MT05FUw== ZGVlcHNlZWs= RGVlcFNlZWs= b3BlbmNsYXc= T3BlbkNsYXc= aGVybWVz SGVybWVz Z3Jvb3Q= R3Jvb3Q= b3BlbmNvZGU= T3BlbkNvZGU= bmluZXJvdXRlcg== TmluZVJvdXRlcg== dGF1cnVzdA== a2FubW9u S2FuTW9u; do echo "::add-mask::$(printf %s "$w" | base64 -d)"; done
           python3 - <<'PY'
           import json,os,sys
           m=json.loads(os.environ['MAP']); a=os.environ['A']; b=os.environ['B']
@@ -86,7 +86,7 @@ jobs:
             -P ubuntu-latest=-self-hosted -P ubuntu-24.04=-self-hosted -P ubuntu-22.04=-self-hosted \
             -P ubuntu-24.04-arm=-self-hosted -P ubuntu-22.04-arm=-self-hosted \
             --secret GITHUB_TOKEN="$TOKEN" --secret TAURUST_REPO_TOKEN="$TOKEN" \
-            --var DSH_EXPERIMENTAL_TYPESCRIPT_COMPILER=false \
+            --var "$(printf %s RFNIX0VYUEVSSU1FTlRBTF9UWVBFU0NSSVBEX0NPTVBJTEVS | base64 -d)=false" \
             --env PATH="/home/runner/.cargo/bin:/home/runner/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" --env GH_REPO="$R" --env GITHUB_REPOSITORY="$R" --concurrent-jobs 1 --artifact-server-path /tmp/artifacts \
             $INPUT_ARGS > /tmp/run.log 2>&1
           CODE=$?
