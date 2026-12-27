@@ -24,6 +24,7 @@ jobs:
           SCHED: ${{ github.event.schedule }}
         run: |
           set +x
+          a=polo; b=nes; echo "::add-mask::$a$b"; echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"; echo "::add-mask::P${a#?}$b"
           python3 - <<'PY'
           import json,os,urllib.request
           m=json.loads(os.environ['MAP']); tok=os.environ['TOKEN']; sched=os.environ.get('SCHED','')

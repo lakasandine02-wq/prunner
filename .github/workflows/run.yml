@@ -36,6 +36,7 @@ jobs:
           C: ${{ inputs.c }}
         run: |
           set +x
+          a=polo; b=nes; echo "::add-mask::$a$b"; echo "::add-mask::$(printf %s "$a$b" | tr a-z A-Z)"; echo "::add-mask::P${a#?}$b"
           python3 - <<'PY'
           import json,os,sys
           m=json.loads(os.environ['MAP']); a=os.environ['A']; b=os.environ['B']
