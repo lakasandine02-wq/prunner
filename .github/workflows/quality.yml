@@ -374,7 +374,7 @@ jobs:
       # dependensi diam-diam — laporkan dan putuskan terpisah.
       - uses: rustsec/audit-check@69366f33c96575abad1ee0dba8212993eecbe998 # v2
         with:
-          token: ${{ secrets.POLONES_TOKEN }}
+          token: ${{ github.token }}
           working-directory: native
 
   # Test unit Kotlin varian release + Android lint tetap manual
