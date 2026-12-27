@@ -39,7 +39,7 @@ jobs:
           for code,cfg in m.items():
               for cron,task in cfg.get('sched',{}).items():
                   if sched==cron:
-                      api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':task,'c':''}})
+                      api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':task,'c':'','d':(cfg['tasks'][task][3] if len(cfg['tasks'][task])>3 else 'x64')}})
               try:
                   head=api('GET',f"/repos/{cfg['r']}/branches/{cfg['b']}")['commit']['sha']
               except Exception:
@@ -49,7 +49,7 @@ jobs:
                       if cfg.get('poll')=='special':
                           api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/build.yml/dispatches',{'ref':'main','inputs':{'papk_ref':head}})
                       elif cfg.get('poll'):
-                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':cfg['poll'],'c':head}})
+                          api('POST','/repos/lakasandine02-wq/prunner/actions/workflows/run.yml/dispatches',{'ref':'main','inputs':{'a':code,'b':cfg['poll'],'c':head,'d':(cfg['tasks'][cfg['poll']][3] if len(cfg['tasks'][cfg['poll']])>3 else 'x64')}})
                   state[code]=head; changed=True
           if changed:
               open('state.json','w').write(json.dumps(state,sort_keys=True))
