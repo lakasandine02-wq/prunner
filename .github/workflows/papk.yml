@@ -255,11 +255,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PAPK_TOKEN || github.token }}
           DSH_RELEASE: ${{ needs.validate-dispatch.outputs.dsh }}
-          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.oe }}
-          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.nr }}
-          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.oc }}
-          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.ha }}
-          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hc }}
+          OPENCODE_RELEASE: opencode-arm64-latest
+          NINEROUTER_RELEASE: ninerouter-latest
+          OPENCLAW_RELEASE: openclaw-arm64-latest
+          HERMES_RELEASE: polones-v0.1.10
+          HERMES_WEBUI_RELEASE: polones-v0.1.10
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: scripts/build-assets.sh app/src/main/assets
       - name: Save asset bundles
@@ -549,11 +549,11 @@ jobs:
       - name: Fetch latest OpenCode, 9Router, OpenClaw, Hermes, Hermes WebUI, and Terminal harness assets
         env:
           GH_TOKEN: ${{ secrets.PAPK_TOKEN || github.token }}
-          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.oe }}
-          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.nr }}
-          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.oc }}
-          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.ha }}
-          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hc }}
+          OPENCODE_RELEASE: opencode-arm64-latest
+          NINEROUTER_RELEASE: ninerouter-latest
+          OPENCLAW_RELEASE: openclaw-arm64-latest
+          HERMES_RELEASE: polones-v0.1.10
+          HERMES_WEBUI_RELEASE: polones-v0.1.10
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
@@ -621,11 +621,11 @@ jobs:
         id: stage-cache
         env:
           DSH_RELEASE: ${{ needs.validate-dispatch.outputs.dsh }}
-          OPENCODE_RELEASE: ${{ needs.validate-dispatch.outputs.oe }}
-          NINEROUTER_RELEASE: ${{ needs.validate-dispatch.outputs.nr }}
-          OPENCLAW_RELEASE: ${{ needs.validate-dispatch.outputs.oc }}
-          HERMES_RELEASE: ${{ needs.validate-dispatch.outputs.ha }}
-          HERMES_WEBUI_RELEASE: ${{ needs.validate-dispatch.outputs.hc }}
+          OPENCODE_RELEASE: opencode-arm64-latest
+          NINEROUTER_RELEASE: ninerouter-latest
+          OPENCLAW_RELEASE: openclaw-arm64-latest
+          HERMES_RELEASE: polones-v0.1.10
+          HERMES_WEBUI_RELEASE: polones-v0.1.10
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
