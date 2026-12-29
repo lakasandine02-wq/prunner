@@ -249,7 +249,7 @@ jobs:
         run: |
           command -v gh >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q gh)
           gh --version | head -1
-          gh release view polones-v0.1.11 --repo lakasandine02-wq/polones-hermes-agent-Rust >/dev/null && echo rel-ok || echo rel-fail
+          gh release view polones-v0.1.12 --repo lakasandine02-wq/polones-hermes-agent-Rust >/dev/null && echo rel-ok || echo rel-fail
       - name: Build asset bundles
         if: steps.assets-verify.outputs.ok != 'true'
         env:
@@ -258,8 +258,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.11
-          HERMES_WEBUI_RELEASE: polones-v0.1.11
+          HERMES_RELEASE: polones-v0.1.12
+          HERMES_WEBUI_RELEASE: polones-v0.1.12
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: scripts/build-assets.sh app/src/main/assets
       - name: Save asset bundles
@@ -552,8 +552,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.11
-          HERMES_WEBUI_RELEASE: polones-v0.1.11
+          HERMES_RELEASE: polones-v0.1.12
+          HERMES_WEBUI_RELEASE: polones-v0.1.12
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
@@ -624,8 +624,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.11
-          HERMES_WEBUI_RELEASE: polones-v0.1.11
+          HERMES_RELEASE: polones-v0.1.12
+          HERMES_WEBUI_RELEASE: polones-v0.1.12
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
