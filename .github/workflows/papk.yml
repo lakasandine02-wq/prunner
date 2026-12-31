@@ -747,17 +747,27 @@ jobs:
         env:
           "POLO\u004eES_REQUIRE_TERMINAL_ASSET": "1"
         run: node --test tests/contract/terminal-binary-token.test.mjs tests/contract/jniLibs-pin.test.mjs
-      - name: Restore debug keystore from secret (optional)
+      - name: Restore debug keystore from secret (fail-closed when publishing)
         if: steps.plan.outputs.build_type == 'debug' || steps.plan.outputs.build_type == 'benchmark'
         env:
           PAPK_DEBUG_KEYSTORE_BASE64: ${{ secrets.PAPK_DEBUG_KEYSTORE_BASE64 }}
+          PAPK_DEBUG_CERT_SHA256: ${{ vars.PAPK_DEBUG_CERT_SHA256 }}
+          PUBLISH: ${{ steps.plan.outputs.publish }}
         run: |
           if [ -n "$PAPK_DEBUG_KEYSTORE_BASE64" ]; then
-            mkdir -p ~/.android
-            printf '%s' "$PAPK_DEBUG_KEYSTORE_BASE64" | base64 -d > ~/.android/debug.keystore
+            printf '%s' "$PAPK_DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/papk-debug.keystore"
+            chmod 600 "$RUNNER_TEMP/papk-debug.keystore"
+            echo "POLO""NES_DEBUG_KEYSTORE_PATH=$RUNNER_TEMP/papk-debug.keystore" >> "$GITHUB_ENV"
             echo "debug keystore restored from secret"
+          elif [ "$PUBLISH" = "true" ]; then
+            echo "::error::publish=true butuh secret PAPK_DEBUG_KEYSTORE_BASE64 (kunci debug stabil); tanpa itu APK ephemeral tidak bisa update-install" >&2
+            exit 1
           else
             echo "::warning::PAPK_DEBUG_KEYSTORE_BASE64 not set; debug/benchmark APK will use an ephemeral AGP-generated key and cannot update-install over previous releases"
+          fi
+          if [ "$PUBLISH" = "true" ] && [ -z "$PAPK_DEBUG_CERT_SHA256" ]; then
+            echo "::error::publish=true butuh var PAPK_DEBUG_CERT_SHA256 (pin cert signer debug stabil)" >&2
+            exit 1
           fi
       - name: Restore release keystore from secret (fail-closed)
         if: steps.plan.outputs.build_type == 'release'
@@ -820,7 +830,8 @@ jobs:
         run: |
           echo "::notice::Published artifact is the debug build (papk-debug-*.apk), debug-signed"
           if [ -z "${{ vars.PAPK_DEBUG_CERT_SHA256 }}" ]; then
-            echo "::warning::PAPK_DEBUG_CERT_SHA256 not set; published debug APK uses an ephemeral key and cannot update-install over previous releases"
+            echo "::error::PAPK_DEBUG_CERT_SHA256 not set; refusing to publish an ephemeral-signed debug APK" >&2
+            exit 1
           fi
           APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' 2>/dev/null)"
           cp "$APK" "polo""nes-debug-${VERSION}.apk"
