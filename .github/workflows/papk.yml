@@ -748,6 +748,7 @@ jobs:
           "POLO\u004eES_REQUIRE_TERMINAL_ASSET": "1"
         run: node --test tests/contract/terminal-binary-token.test.mjs tests/contract/jniLibs-pin.test.mjs
       - name: Restore debug keystore from secret (fail-closed when publishing)
+        id: debug-keystore
         if: steps.plan.outputs.build_type == 'debug' || steps.plan.outputs.build_type == 'benchmark'
         env:
           PAPK_DEBUG_KEYSTORE_BASE64: ${{ secrets.PAPK_DEBUG_KEYSTORE_BASE64 }}
@@ -757,7 +758,7 @@ jobs:
           if [ -n "$PAPK_DEBUG_KEYSTORE_BASE64" ]; then
             printf '%s' "$PAPK_DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/papk-debug.keystore"
             chmod 600 "$RUNNER_TEMP/papk-debug.keystore"
-            echo "POLO""NES_DEBUG_KEYSTORE_PATH=$RUNNER_TEMP/papk-debug.keystore" >> "$GITHUB_ENV"
+            echo "restored=true" >> "$GITHUB_OUTPUT"
             echo "debug keystore restored from secret"
           elif [ "$PUBLISH" = "true" ]; then
             echo "::error::publish=true butuh secret PAPK_DEBUG_KEYSTORE_BASE64 (kunci debug stabil); tanpa itu APK ephemeral tidak bisa update-install" >&2
@@ -792,6 +793,7 @@ jobs:
       - name: Build APK
         env:
           BUILD_TYPE: ${{ steps.plan.outputs.build_type }}
+          "POLO\u004eES_DEBUG_KEYSTORE_PATH": ${{ steps.debug-keystore.outputs.restored == 'true' && format('{0}/papk-debug.keystore', runner.temp) || '' }}
           "POLO\u004eES_RELEASE_KEYSTORE_PATH": ${{ steps.plan.outputs.build_type == 'release' && format('{0}/papk-release.keystore', runner.temp) || '' }}
           "POLO\u004eES_RELEASE_KEYSTORE_PASSWORD": ${{ steps.plan.outputs.build_type == 'release' && secrets.PAPK_RELEASE_KEYSTORE_PASSWORD || '' }}
           "POLO\u004eES_RELEASE_KEY_ALIAS": ${{ steps.plan.outputs.build_type == 'release' && secrets.PAPK_RELEASE_KEY_ALIAS || '' }}
