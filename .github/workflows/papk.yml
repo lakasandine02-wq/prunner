@@ -519,7 +519,7 @@ jobs:
           [ -n "${DSH_RELEASE}" ] || { echo "::error::releases.dsh is blank; DeepSeek is a shipped harness and cannot be skipped" >&2; exit 1; }
           source scripts/lib/harness-cache.sh
           if harness_cache_verify .harness-asset-cache/deepseek deepseek \
-              dsh-android-arm64.tar.zst.bin scripts/deepseek/release-pin.sha256 \
+              dsh-android-arm64.tar.zst.bin scripts/deepseek/release-pin.sha256 "" "$DSH_RELEASE" \
               && [ -s .harness-asset-cache/deepseek/dsh-opencode-provenance.json ] \
               && [ -s .harness-asset-cache/deepseek/dsh-version.txt ] \
               && [ -s .harness-asset-cache/deepseek/dsh-source.txt ]; then
@@ -584,7 +584,7 @@ jobs:
             if [ -z "$tag" ] || [ "$tag" = "none" ]; then
               echo "::notice::${harness} release download skipped"
             elif harness_cache_verify ".harness-asset-cache/${harness}" "$harness" \
-                "$asset" "scripts/${harness}/release-pin.sha256" "$binary_entry" \
+                "$asset" "scripts/${harness}/release-pin.sha256" "$binary_entry" "$tag" \
                 && { [ "$harness" != "opencode" ] || [ -s .harness-asset-cache/opencode/opencode-build-provenance.json ]; }; then
               mkdir -p "app/src/main/assets/${harness}"
               cp ".harness-asset-cache/${harness}/$asset" ".harness-asset-cache/${harness}/$asset.sha256" \
