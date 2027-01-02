@@ -258,8 +258,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.15
-          HERMES_WEBUI_RELEASE: polones-v0.1.15
+          HERMES_RELEASE: polones-v0.1.16
+          HERMES_WEBUI_RELEASE: polones-v0.1.16
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: scripts/build-assets.sh app/src/main/assets
       - name: Save asset bundles
@@ -552,8 +552,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.15
-          HERMES_WEBUI_RELEASE: polones-v0.1.15
+          HERMES_RELEASE: polones-v0.1.16
+          HERMES_WEBUI_RELEASE: polones-v0.1.16
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
@@ -624,8 +624,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.15
-          HERMES_WEBUI_RELEASE: polones-v0.1.15
+          HERMES_RELEASE: polones-v0.1.16
+          HERMES_WEBUI_RELEASE: polones-v0.1.16
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
