@@ -249,7 +249,6 @@ jobs:
         run: |
           command -v gh >/dev/null || (sudo apt-get update -q && sudo apt-get install -y -q gh)
           gh --version | head -1
-          gh release view polones-v0.1.13 --repo lakasandine02-wq/polones-hermes-agent-Rust >/dev/null && echo rel-ok || echo rel-fail
       - name: Build asset bundles
         if: steps.assets-verify.outputs.ok != 'true'
         env:
@@ -258,8 +257,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.16
-          HERMES_WEBUI_RELEASE: polones-v0.1.16
+          HERMES_RELEASE: none
+          HERMES_WEBUI_RELEASE: none
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: scripts/build-assets.sh app/src/main/assets
       - name: Save asset bundles
@@ -552,8 +551,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.16
-          HERMES_WEBUI_RELEASE: polones-v0.1.16
+          HERMES_RELEASE: none
+          HERMES_WEBUI_RELEASE: none
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
@@ -577,8 +576,8 @@ jobs:
               terminal) asset="terminal.tar.zst.bin" ;;
             esac
             case "$harness" in
-              hermes) binary_entry="usr/local/bin/hermes" ;;
-              hermes-webui) binary_entry="opt/polo""nes/hermes-webui/hermes-webui" ;;
+              hermes) binary_entry="usr/local/bin/hermes-agent-launch" ;;
+              hermes-webui) binary_entry="opt/polo""nes/hermes-webui/hermes-webui-launch" ;;
               *) binary_entry="" ;;
             esac
             if [ -z "$tag" ] || [ "$tag" = "none" ]; then
@@ -624,8 +623,8 @@ jobs:
           OPENCODE_RELEASE: opencode-arm64-latest
           NINEROUTER_RELEASE: ninerouter-latest
           OPENCLAW_RELEASE: openclaw-arm64-latest
-          HERMES_RELEASE: polones-v0.1.16
-          HERMES_WEBUI_RELEASE: polones-v0.1.16
+          HERMES_RELEASE: none
+          HERMES_WEBUI_RELEASE: none
           TERMINAL_RELEASE: ${{ needs.validate-dispatch.outputs.terminal }}
         run: |
           set -euo pipefail
@@ -636,8 +635,8 @@ jobs:
             shift 4
             local binary_entry=""
             case "$harness" in
-              hermes) binary_entry="usr/local/bin/hermes" ;;
-              hermes-webui) binary_entry="opt/polo""nes/hermes-webui/hermes-webui" ;;
+              hermes) binary_entry="usr/local/bin/hermes-agent-launch" ;;
+              hermes-webui) binary_entry="opt/polo""nes/hermes-webui/hermes-webui-launch" ;;
             esac
             if { [ -n "$binary_entry" ] && [ "$(tar -I zstd -xf "app/src/main/assets/${harness}/$asset" -O "$binary_entry" 2>/dev/null | sha256sum | cut -d' ' -f1)" = "$(grep -Eo '^[0-9a-f]{64}' "scripts/${harness}/release-pin.sha256" | head -n 1)" ]; } \
                || { [ -z "$binary_entry" ] && scripts/lib/fetch-release.sh "app/src/main/assets/${harness}/$asset" \
